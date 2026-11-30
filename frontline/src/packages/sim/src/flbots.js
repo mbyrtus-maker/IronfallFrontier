@@ -171,9 +171,26 @@ class FlBots {
         }
         if (sim.tick % THINK === 0)
             this.seats(sim);
-        for (const b of [...this.bots])
+        for (const b of [...this.bots]) {
             if ((sim.tick + b.i * 3) % THINK === 0)
                 this.think(sim, b);
+            if ((sim.tick + b.i * 37) % (12 * sim.d.constants.tickRate) === 0)
+                this.shop(sim, b);
+        }
+    }
+    /** Designer 29 Nov: a named AI pilot spends its credits: its own gear and the vehicle it calls down, turn about. */
+    shop(sim, b) {
+        const F = sim.fkit, G = F.R.grades, p = sim.pilots.get(b.pid);
+        if (!G || !p)
+            return;
+        const R = sim.callRules, drop = (b.r.kit.calls ?? []).map((c) => R ? R.calls[R.ids.indexOf(c)] : null).find((c) => c && c.fx === 3 && c.unitType >= 0 && !sim.d.tAir[c.unitType]);
+        const vt = drop ? drop.unitType : sim.d.typeIds.indexOf("bastion"), lg = F.loadoutGrade(b.r.player), vg = vt >= 0 ? F.vehicleGrade(p.team, vt) : G.max;
+        const order = lg <= vg ? ["loadout", "vehicle"] : ["vehicle", "loadout"];
+        for (const what of order)
+            if (F.buyGrade(sim, b.r.player, what, vt) === null) {
+                this.stats.buys = (this.stats.buys ?? 0) + 1;
+                return;
+            }
     }
     think(sim, b) {
         const p = sim.pilots.get(b.pid);

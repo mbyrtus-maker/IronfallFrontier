@@ -1476,6 +1476,48 @@
         }
       }
     },
-    "_roleKitsNote": "Designer 29 Nov: a fixed loadout per role (no slot choices); the base four are free, the variants are sidegrade unlocks (flRoleKits). Only the call-downs are chosen."
+    "_roleKitsNote": "Designer 29 Nov: a fixed loadout per role (no slot choices); the base four are free, the variants are sidegrade unlocks (flRoleKits). Only the call-downs are chosen.",
+    "grades": {
+      "_note": "Designer 29 Nov: gear grades 1-5, bought with credits at the Command Core during a match (reset each match). The loadout grade is the player's own; a vehicle grade is per vehicle type for the whole team.",
+      "max": 5,
+      "loadoutCost": [
+        0,
+        0,
+        150,
+        300,
+        500,
+        800
+      ],
+      "vehicleCost": [
+        0,
+        0,
+        200,
+        400,
+        650,
+        1000
+      ],
+      "loadoutDamagePerGrade": 0.1,
+      "loadoutArmourPerGrade": 0.06,
+      "vehicleDamagePerGrade": 0.08,
+      "vehicleArmourPerGrade": 0.07,
+      "income": {
+        "perSecond": 1,
+        "pilotKill": 60,
+        "vehicleKill": 70,
+        "structureKill": 120,
+        "troopKill": 8,
+        "objective": 150
+      },
+      "bounty": {
+        "fromStreak": 3,
+        "perStreak": 30,
+        "max": 240
+      },
+      "comeback": {
+        "behindBy": 0.12,
+        "incomeMul": 1.25,
+        "objectiveMul": 1.5
+      }
+    }
   }
 }

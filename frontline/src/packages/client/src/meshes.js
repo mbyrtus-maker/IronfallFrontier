@@ -6735,6 +6735,830 @@ function g2Wall(b) {
     for (const [z0, z1] of [[-5, -1.7], [-1.7, 1.7], [1.7, 5]])
         rod(b, [2.8, 0.9, z0], [2.8, 0.9, z1], 0.015, 3);
 }
+// ---------------------------------------------------------------- vehicle upgrade kits (grades 2 to 5)
+// A team can upgrade each vehicle type from grade 1 to grade 5 during a match. The kit of a grade is a SEPARATE add-on
+// mesh, drawn with the vehicle's own instance data in the same pass, so it is built in the vehicle's local frame with the
+// vehicle's parts (0 hull, 1 turret, 2 gun) and the vehicle's own build() values (pivot, hover, bob, recoil: taken from
+// the base mesh itself, so they cannot drift apart). Cumulative: grade 2 bolt-on armour (applique plates, welded patches,
+// rivets); grade 3 side skirts / pod fairings, a sensor mast, stowage; grade 4 reactive armour bricks, smoke launchers, a
+// slat cage on the rear; grade 5 the elite finish (team-glow trim on the armour, a self-lit rank chevron on each flank,
+// a gun shield on the main weapon, a pennant).
+// Every part is seated on the vehicle by casting rays at the finished base mesh (UpKit): a plate takes the surface it
+// lands on (and that surface's part, so a plate on the turret turns with it), is refused on glass, on lit surfaces and on
+// animated parts (rotors, tilting engines), and is refused where the surface under it is not flat. The finished add-on is
+// then moved clear of any base face it would z-fight with (upClear: the add-on's own deFight against the base).
+const UPGRADE_KINDS = ["scout", "light", "heavy", "artillery", "flak", "rockettank", "siege", "air", "carrier", "dropship", "mech", "gunship"];
+exports.UPGRADE_KINDS = UPGRADE_KINDS;
+/** Elements a kit left out because the hull under them was not fit (no surface, glass, uneven): empty when all is well. */
+exports.upgradeSkips = [];
+const UP_PLATE = [0.7, 0.71, 0.67], UP_PLATE2 = [0.6, 0.61, 0.58], UP_PATCH = [0.52, 0.5, 0.44], UP_ERA = [0.56, 0.58, 0.5], UP_ERA2 = [0.46, 0.48, 0.41];
+const UP_GOLD = [1.0, 0.8, 0.28], UP_WELD = [0.2, 0.2, 0.19];
+const upShade = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+class UpKit {
+    b = new MeshBuilder();
+    T = [];
+    /** The plates laid so far, by name: the grade 5 trim and emblems go on them. */
+    P = {};
+    constructor(kind, base, s) {
+        this.kind = kind;
+        this.s = s;
+        this.b.grit = exports.GRIT;
+        const d = base.verts, VF = exports.VERTEX_FLOATS;
+        let R = 1;
+        for (let i = 0; i + 3 * VF <= d.length; i += 3 * VF) {
+            const a = [d[i], d[i + 1], d[i + 2]], e1 = [d[i + VF] - a[0], d[i + VF + 1] - a[1], d[i + VF + 2] - a[2]], e2 = [d[i + 2 * VF] - a[0], d[i + 2 * VF + 1] - a[1], d[i + 2 * VF + 2] - a[2]];
+            const n = vcross(e1, e2), l = Math.hypot(n[0], n[1], n[2]);
+            if (l < 1e-10)
+                continue;
+            const m = [a[0] + (e1[0] + e2[0]) / 3, a[1] + (e1[1] + e2[1]) / 3, a[2] + (e1[2] + e2[2]) / 3];
+            let r2 = 0;
+            for (const p of [a, vadd(a, e1), vadd(a, e2)]) {
+                r2 = Math.max(r2, (p[0] - m[0]) ** 2 + (p[1] - m[1]) ** 2 + (p[2] - m[2]) ** 2);
+                R = Math.max(R, Math.hypot(p[0], p[1], p[2]));
+            }
+            this.T.push({ a, e1, e2, n: vmul(n, 1 / l), m, r: Math.sqrt(r2), r2, part: d[i + 9], mat: d[i + 10], col: [d[i + 6], d[i + 7], d[i + 8]] });
+        }
+        this.R = R + 2;
+    }
+    skip(what, why) { exports.upgradeSkips.push(`${this.kind}: ${what}: ${why}`); return null; }
+    /** The first outward face of the base met from o along d (unit): { t, p, n, part, mat, col } or null. */
+    ray(o, d, tmax = 1e9) {
+        let hit = null;
+        for (const t of this.T) {
+            const mx = t.m[0] - o[0], my = t.m[1] - o[1], mz = t.m[2] - o[2], tc = mx * d[0] + my * d[1] + mz * d[2];
+            if (tc < -t.r || tc - t.r > tmax || mx * mx + my * my + mz * mz - tc * tc > t.r2)
+                continue;
+            if (d[0] * t.n[0] + d[1] * t.n[1] + d[2] * t.n[2] > -1e-5)
+                continue;
+            const p = vcross(d, t.e2), det = vdot(t.e1, p);
+            if (Math.abs(det) < 1e-12)
+                continue;
+            const s = vsub(o, t.a), u = vdot(s, p) / det;
+            if (u < -1e-6 || u > 1 + 1e-6)
+                continue;
+            const q = vcross(s, t.e1), v = vdot(d, q) / det;
+            if (v < -1e-6 || u + v > 1 + 1e-6)
+                continue;
+            const tt = vdot(t.e2, q) / det;
+            if (tt <= 1e-6 || tt >= tmax)
+                continue;
+            tmax = tt;
+            hit = t;
+        }
+        return hit ? { t: tmax, p: vadd(o, vmul(d, tmax)), n: hit.n, part: hit.part, mat: hit.mat, col: hit.col } : null;
+    }
+    /** The base surface seen looking along d through the point c (from outside the vehicle, or from `from` before c). */
+    cast(c, d, from = this.R * 2) { return this.ray(vsub(c, vmul(d, from)), d); }
+    /** Not to be built on: glass (the crew's view), lit surfaces (team glow, engine glow, lamps), animated parts. */
+    noGo(h) { return h.part > 2.5 || h.mat > 1.5 || (h.mat < 0.5 && h.col[2] > h.col[0] * 1.3 && h.col[1] > h.col[0] * 1.2); }
+    /** The deck under (x, z): the first surface met looking down from the height `top` (default: from above everything). */
+    deck(x, z, top = this.R * 2) { return this.ray([x, top, z], [0, -1, 0]); }
+    /**
+     * A bevelled armour plate conformed to the hull: looking along d at the point c, a w (across) by h (up; along x on a
+     * deck) rectangle is dropped on the surface behind it and raised th proud. Refused (null) off the hull, on a noGo
+     * surface, across two parts or where the surface is not flat to within tol. o: th, bev, tol, col, mat, side (the
+     * bevel's colour), rot (turn in its plane), u (the across axis), from, name. Returns the plate { F, N, part }.
+     */
+    plate(c, d, w, h, o = {}) {
+        const b = this.b, s = this.s;
+        d = vnorm(d);
+        let u = vnorm(o.u ?? (Math.abs(d[1]) > 0.9 ? [1, 0, 0] : vcross([0, 1, 0], d))), v = vcross(d, u);
+        if (o.rot) {
+            const c0 = Math.cos(o.rot), s0 = Math.sin(o.rot), u2 = vadd(vmul(u, c0), vmul(v, s0));
+            v = vsub(vmul(v, c0), vmul(u, s0));
+            u = u2;
+        }
+        const tol = o.tol ?? 0.06 * s, cover = o.cover ?? 0.05 * s, what = o.name ?? `plate ${c.map((x) => x.toFixed(2))}`;
+        const H = [], G = [];
+        for (let j = -2; j <= 2; j++)
+            for (let i = -2; i <= 2; i++) {
+                const hit = this.cast(vadd(c, vadd(vmul(u, i * w / 4), vmul(v, j * h / 4))), d, o.from);
+                if (!hit)
+                    return this.skip(what, "off the hull");
+                if (this.noGo(hit))
+                    return this.skip(what, "glass, light or moving part");
+                if (G.length && hit.part !== G[0].part)
+                    return this.skip(what, "across two parts");
+                G.push(hit);
+            }
+        H.push(G[0], G[4], G[24], G[20]);
+        // the plate lies on its four corners; what stands proud of that plane under it (bolts, panel lines, small fittings)
+        // is covered if it is no higher than `cover`, and the surface may fall away under it by no more than `tol`
+        let proud = 0, recess = 0;
+        for (let j = 0; j < 5; j++)
+            for (let i = 0; i < 5; i++) {
+                const a = i / 4, e = j / 4, plane = (H[0].t * (1 - a) + H[1].t * a) * (1 - e) + (H[3].t * (1 - a) + H[2].t * a) * e, dv = plane - G[j * 5 + i].t;
+                proud = Math.max(proud, dv);
+                recess = Math.max(recess, -dv);
+            }
+        if (proud > cover)
+            return this.skip(what, `something ${proud.toFixed(2)} proud under it`);
+        if (recess > tol)
+            return this.skip(what, `the hull falls away ${recess.toFixed(2)} under it`);
+        const th = (o.th ?? 0.06 * s) + proud;
+        const Q = [H[0].p, H[1].p, H[2].p, H[3].p], cen = qc(Q);
+        let N = vnorm(vcross(vsub(Q[2], Q[0]), vsub(Q[3], Q[1])));
+        if (vdot(N, d) > 0)
+            N = vmul(N, -1);
+        const P = this.slab(Q, N, th, o.bev ?? Math.min(w, h) * 0.12, o.col ?? UP_PLATE, o.mat ?? 1, o.side, G[0].part);
+        if (o.name)
+            this.P[o.name] = P;
+        return P;
+    }
+    /** A bevelled block on the quad Q (on a surface with the normal N), th proud: 10 triangles. Returns the plate { F, N, part, c }. */
+    slab(Q, N, th, bev, col, mat, side, part) {
+        const b = this.b, cen = qc(Q), U = vnorm(vsub(Q[1], Q[0])), V = vnorm(vsub(Q[3], Q[0])), sg = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+        const F = Q.map((p, i) => vadd(vadd(p, vmul(N, th)), vadd(vmul(U, sg[i][0] * bev), vmul(V, sg[i][1] * bev))));
+        const B = Q.map((p) => vsub(p, vmul(N, 0.012 * this.s))), ins = vsub(cen, N);
+        b.set(col, mat, part);
+        b.poly(F, ins);
+        b.set(side ?? upShade(col, exports.EDGE_DARK), side ? 0 : mat, part);
+        for (let i = 0; i < 4; i++)
+            b.poly([B[i], B[(i + 1) % 4], F[(i + 1) % 4], F[i]], ins);
+        return { F, N, part, c: qc(F) };
+    }
+    /** nu x nv reactive armour bricks on a plate already laid (an applique plate, a skirt), over its (u0..u1, v0..v1) area. */
+    blocks(P, nu, nv, u0 = 0.04, u1 = 0.96, v0 = 0.08, v1 = 0.92, th = 0.1 * this.s, col = null) {
+        const out = [];
+        if (!P)
+            return out;
+        for (let j = 0; j < nv; j++)
+            for (let i = 0; i < nu; i++) {
+                const a = u0 + (u1 - u0) * (i + 0.07) / nu, c = u0 + (u1 - u0) * (i + 0.93) / nu, e = v0 + (v1 - v0) * (j + 0.07) / nv, f = v0 + (v1 - v0) * (j + 0.93) / nv;
+                const Q = [qp(P.F, a, e), qp(P.F, c, e), qp(P.F, c, f), qp(P.F, a, f)];
+                out.push(this.slab(Q.map((p) => vadd(p, vmul(P.N, 0.012 * this.s))), P.N, th, Math.min(Math.hypot(...vsub(Q[1], Q[0])), Math.hypot(...vsub(Q[3], Q[0]))) * 0.1, col ?? ((i + j) % 2 ? UP_ERA : UP_ERA2), 1, undefined, P.part));
+            }
+        return out;
+    }
+    /** Rivet heads on a plate at the given (u, v) spots (0..1 across and up its face). */
+    rivets(P, spots, r = 0.045 * this.s) {
+        if (!P)
+            return;
+        const b = this.b, U = vmul(vnorm(vsub(P.F[1], P.F[0])), r), V = vmul(vnorm(vsub(P.F[3], P.F[0])), r), o = vmul(P.N, 0.03);
+        b.set(DARK, 0, P.part);
+        for (const [u, v] of spots) {
+            const p = vadd(qp(P.F, u, v), o);
+            b.poly([vsub(p, U), vsub(p, V), vadd(p, U), vadd(p, V)], vsub(p, P.N));
+        }
+    }
+    /** A welded repair patch: a thin plate set a little askew, a dark weld bead round it, a rivet in each corner. */
+    patch(c, d, w, h, rot = 0.12, o = {}) {
+        const P = this.plate(c, d, w, h, { th: 0.035 * this.s, bev: 0.03 * this.s, col: UP_PATCH, side: UP_WELD, rot, ...o });
+        this.rivets(P, [[0.12, 0.14], [0.88, 0.14], [0.88, 0.86], [0.12, 0.86]], 0.035 * this.s);
+        return P;
+    }
+    /** nu x nv reactive armour bricks over a w x h field (each its own conformed block; a brick is left out where the hull will not take it). */
+    era(c, d, w, h, nu, nv, o = {}) {
+        d = vnorm(d);
+        const u = vnorm(o.u ?? (Math.abs(d[1]) > 0.9 ? [1, 0, 0] : vcross([0, 1, 0], d))), v = vcross(d, u), bw = w / nu, bh = h / nv, out = [];
+        for (let j = 0; j < nv; j++)
+            for (let i = 0; i < nu; i++) {
+                const cc = vadd(c, vadd(vmul(u, (i + 0.5 - nu / 2) * bw), vmul(v, (j + 0.5 - nv / 2) * bh)));
+                const P = this.plate(cc, d, bw * 0.86, bh * 0.86, { th: 0.11 * this.s, bev: Math.min(bw, bh) * 0.1, col: (i + j) % 2 ? UP_ERA : UP_ERA2, tol: 0.04 * this.s, ...o, u, name: undefined });
+                if (P)
+                    out.push(P);
+            }
+        if (o.name && out.length)
+            this.P[o.name] = out[0];
+        return out;
+    }
+    /** A box along the axes X, Y, Z (unit) about c; `omit` names faces left out ("y" the -Y face, "Y" the +Y face...). */
+    obox(c, X, Y, Z, hx, hy, hz, omit = "") {
+        const b = this.b, p = (i, j, k) => vadd(c, vadd(vmul(X, i * hx), vadd(vmul(Y, j * hy), vmul(Z, k * hz))));
+        if (!omit.includes("z"))
+            b.poly([p(-1, -1, -1), p(1, -1, -1), p(1, 1, -1), p(-1, 1, -1)], c);
+        if (!omit.includes("Z"))
+            b.poly([p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1)], c);
+        if (!omit.includes("x"))
+            b.poly([p(-1, -1, -1), p(-1, 1, -1), p(-1, 1, 1), p(-1, -1, 1)], c);
+        if (!omit.includes("X"))
+            b.poly([p(1, -1, -1), p(1, 1, -1), p(1, 1, 1), p(1, -1, 1)], c);
+        if (!omit.includes("Y"))
+            b.poly([p(-1, 1, -1), p(1, 1, -1), p(1, 1, 1), p(-1, 1, 1)], c);
+        if (!omit.includes("y"))
+            b.poly([p(-1, -1, -1), p(1, -1, -1), p(1, -1, 1), p(-1, -1, 1)], c);
+    }
+    /** A closed tube from a to c with a dark mouth at c (launcher tubes). */
+    tube(a, c, r, n, col = GUN) {
+        const b = this.b, part = b.part;
+        b.set(col, 0, part);
+        rod(b, a, c, r, n);
+        const ax = vnorm(vsub(c, a)), up = Math.abs(ax[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], u = vnorm(vcross(ax, up)), v = vcross(ax, u), ring = [];
+        for (let i = 0; i < n; i++) {
+            const t = (i / n) * Math.PI * 2;
+            ring.push(vadd(c, vadd(vmul(u, Math.cos(t) * r), vmul(v, Math.sin(t) * r))));
+        }
+        b.set(GBLK, 0, part);
+        b.poly(ring, a);
+    }
+    /** Where a load of half sizes hx, hz (turned by yaw) can stand at (x, z): its floor height and the part it rides on, or null. */
+    seat(x, z, hx, hz, yaw, what, o = {}) {
+        const c = Math.cos(yaw), s = Math.sin(yaw);
+        let lo = Infinity, hi = -Infinity, part = 0;
+        for (const [i, j] of [[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+            const h = this.deck(x + i * hx * c - j * hz * s, z + i * hx * s + j * hz * c, o.from);
+            if (!h)
+                return this.skip(what, "no deck under it");
+            if (this.noGo(h))
+                return this.skip(what, "glass, light or moving part");
+            if (!i && !j)
+                part = h.part;
+            lo = Math.min(lo, h.p[1]);
+            hi = Math.max(hi, h.p[1]);
+        }
+        if (hi - lo > (o.tol ?? 0.12 * this.s))
+            return this.skip(what, `uneven deck (${(hi - lo).toFixed(2)})`);
+        return { y: lo - 0.015, part: o.part ?? part };
+    }
+    /** A stowage crate lashed to the deck at (x, z): a box with a lid (half sizes; yaw about the vertical). */
+    crate(x, z, hx, hy, hz, yaw = 0, col = OLIVE, o = {}) {
+        const S = this.seat(x, z, hx, hz, yaw, `crate ${x},${z}`, o);
+        if (!S)
+            return null;
+        const b = this.b, X = [Math.cos(yaw), 0, Math.sin(yaw)], Z = [-Math.sin(yaw), 0, Math.cos(yaw)], Y = [0, 1, 0];
+        b.set(col, 0, S.part);
+        this.obox([x, S.y + hy, z], X, Y, Z, hx, hy, hz, "y");
+        b.set(upShade(col, 0.72), 0, S.part);
+        this.obox([x, S.y + hy * 2 + 0.03 * this.s, z], X, Y, Z, hx * 1.06, 0.03 * this.s, hz * 1.06);
+        return S;
+    }
+    /** n jerrycans in a row along the heading yaw from (x, z): a can, a cap and a pressed band each. */
+    jerry(x, z, n = 2, yaw = 0, o = {}) {
+        const b = this.b, s = this.s, hx = 0.08 * s, hy = 0.2 * s, hz = 0.15 * s, X = [Math.cos(yaw), 0, Math.sin(yaw)], Z = [-Math.sin(yaw), 0, Math.cos(yaw)], Y = [0, 1, 0];
+        for (let i = 0; i < n; i++) {
+            const cx = x + X[0] * i * hx * 2.5, cz = z + X[2] * i * hx * 2.5, S = this.seat(cx, cz, hx, hz, yaw, `jerrycan ${x},${z}`, o);
+            if (!S)
+                continue;
+            b.set(i % 2 ? [0.3, 0.36, 0.24] : [0.42, 0.2, 0.14], 0, S.part);
+            this.obox([cx, S.y + hy, cz], X, Y, Z, hx, hy, hz, "y");
+            b.set(DARK, 0, S.part);
+            this.obox(vadd([cx, S.y + hy * 2 + 0.03 * s, cz], vmul(Z, hz * 0.5)), X, Y, Z, hx * 0.5, 0.03 * s, hz * 0.3, "y");
+        }
+    }
+    /** A cable reel standing on the deck at (x, z), its axle along `axis` ("x" or "z"): two flanges and a wound drum. */
+    reel(x, z, r, wd, axis = "z", o = {}) {
+        const ax = axis === "x", S = this.seat(x, z, ax ? wd : r * 0.5, ax ? r * 0.5 : wd, 0, `reel ${x},${z}`, o);
+        if (!S)
+            return;
+        const b = this.b, y = S.y + r, ft = wd * 0.16;
+        b.set(CANVAS, 0, S.part);
+        for (const k of [-1, 1])
+            b.cyl(ax ? x + k * wd - (k > 0 ? ft : 0) : x, y, ax ? z : z + k * wd - (k > 0 ? ft : 0), r, r, ft, 6, axis, true, Math.PI / 6);
+        b.set([0.13, 0.13, 0.14], 0, S.part);
+        b.cyl(ax ? x - wd + ft : x, y, ax ? z : z - wd + ft, r * 0.68, r * 0.68, (wd - ft) * 2, 6, axis, false, Math.PI / 6);
+    }
+    /** A sensor mast on the deck at (x, z): a foot, a pole, a boxed sensor head with a lit eye looking forward and a yard. */
+    mast(x, z, h, o = {}) {
+        const hit = this.deck(x, z, o.from);
+        if (!hit || this.noGo(hit))
+            return this.skip(`mast ${x},${z}`, "no deck under it");
+        const b = this.b, s = this.s, y = hit.p[1] - 0.02, part = o.part ?? hit.part;
+        b.set(GUN, 0, part);
+        b.cyl(x, y, z, 0.1 * s, 0.07 * s, 0.16 * s, 5, "y", false);
+        b.set(DARK, 0, part);
+        rod(b, [x, y + 0.14 * s, z], [x, y + h, z], 0.03 * s, 3);
+        rod(b, [x, y + h * 0.72, z - 0.22 * s], [x, y + h * 0.72, z + 0.22 * s], 0.018 * s, 3); // yard
+        b.set(STEEL, 0, part);
+        this.obox([x, y + h + 0.08 * s, z], [1, 0, 0], [0, 1, 0], [0, 0, 1], 0.11 * s, 0.09 * s, 0.13 * s);
+        b.set([1, 1, 1], 2, part);
+        b.quad([x + 0.11 * s + 0.03, y + h + 0.03 * s, z - 0.08 * s], [x + 0.11 * s + 0.03, y + h + 0.03 * s, z + 0.08 * s], [x + 0.11 * s + 0.03, y + h + 0.13 * s, z + 0.08 * s], [x + 0.11 * s + 0.03, y + h + 0.13 * s, z - 0.08 * s], [x, y + h, z]);
+    }
+    /**
+     * A smoke-grenade launcher cluster where the ray along d through c meets the hull (a turret cheek): a bracket on the
+     * surface and n tubes fanned from forward (fwd) round to the surface normal, raised by `up` rad.
+     */
+    smoke(c, d, n = 3, o = {}) {
+        const hit = this.cast(c, vnorm(d), o.from);
+        if (!hit || this.noGo(hit))
+            return this.skip(`smoke launcher ${c.map((x) => x.toFixed(2))}`, hit ? "glass, light or moving part" : "off the hull");
+        const b = this.b, s = this.s, N = hit.n, part = hit.part, f0 = o.fwd ?? [1, 0, 0];
+        let F = vsub(f0, vmul(N, vdot(f0, N)));
+        F = vnorm(F);
+        const Y = vcross(N, F), k = o.size ?? 1, up = o.up ?? 0.42, sides = o.sides ?? 5;
+        b.set(DARK, 0, part);
+        this.obox(vadd(hit.p, vmul(N, 0.05 * s * k)), F, Y, N, 0.19 * s * k, 0.1 * s * k, 0.07 * s * k, "z");
+        const Yu = Y[1] < 0 ? vmul(Y, -1) : Y;
+        for (let i = 0; i < n; i++) {
+            const a = 0.25 + (n > 1 ? i / (n - 1) : 0.5) * 0.75;
+            let dir = vadd(vmul(F, Math.cos(a)), vmul(N, Math.sin(a)));
+            dir = vnorm(vadd(vmul(dir, Math.cos(up)), vmul([0, 1, 0], Math.sin(up))));
+            const p0 = vadd(vadd(hit.p, vmul(N, 0.07 * s * k)), vadd(vmul(F, (0.12 - i * 0.12) * s * k), vmul(Yu, 0.02 * s * k)));
+            b.part = part;
+            this.tube(p0, vadd(p0, vmul(dir, 0.3 * s * k)), 0.055 * s * k, sides);
+        }
+        return hit;
+    }
+    /**
+     * A spaced armour plate: looking along d at c, a w x h slab held `so` clear of the nearest surface behind it on
+     * stand-off bolts that reach the hull (for turrets and flanks too cluttered to take a plate flat). Refused over glass
+     * or lights, or with fewer than two bolts on the part it rides on. Returns the plate { F, N, part }.
+     */
+    spaced(c, d, w, h, o = {}) {
+        const b = this.b, s = this.s, what = o.name ?? `spaced plate ${c.map((x) => x.toFixed(2))}`;
+        d = vnorm(d);
+        const u = vnorm(o.u ?? (Math.abs(d[1]) > 0.9 ? [1, 0, 0] : vcross([0, 1, 0], d))), v = vcross(d, u), so = o.so ?? 0.07 * s, th = o.th ?? 0.07 * s, from = o.from ?? this.R * 2, reach = o.reach ?? 0.6 * s;
+        const at = (i, j) => vadd(c, vadd(vmul(u, i * w / 2), vmul(v, j * h / 2)));
+        let tmin = Infinity, mid = null;
+        const hits = [];
+        for (let j = -2; j <= 2; j++)
+            for (let i = -2; i <= 2; i++) {
+                const hit = this.cast(at(i / 2, j / 2), d, from);
+                if (!hit)
+                    continue;
+                hits.push(hit);
+                if (hit.part < 2.5)
+                    tmin = Math.min(tmin, hit.t);
+                if (!i && !j)
+                    mid = hit;
+            }
+        if (!(tmin < Infinity))
+            return this.skip(what, "off the hull");
+        if (hits.some((x) => x.t - tmin < reach && this.noGo(x)))
+            return this.skip(what, "glass, light or moving part");
+        const part = o.part ?? (mid && mid.t - tmin < reach ? mid.part : hits.find((x) => x.t === tmin).part), legs = [];
+        for (const [i, j] of o.legs ?? [[-0.7, -0.6], [0.7, -0.6], [0.7, 0.6], [-0.7, 0.6]]) {
+            const hit = this.cast(at(i, j), d, from);
+            if (hit && hit.part === part && hit.t - tmin < reach)
+                legs.push([i, j, hit]);
+        }
+        if (legs.length < 2)
+            return this.skip(what, "nothing to bolt it to");
+        const O = vadd(vsub(c, vmul(d, from)), vmul(d, tmin - so)), pt = (i, j) => vadd(O, vadd(vmul(u, i * w / 2), vmul(v, j * h / 2)));
+        const Q = [pt(-1, -1), pt(1, -1), pt(1, 1), pt(-1, 1)], N = vmul(d, -1);
+        const P = this.slab(Q.map((p) => vadd(p, vmul(N, 0.012 * s))), N, th, o.bev ?? Math.min(w, h) * 0.1, o.col ?? UP_PLATE, 1, undefined, part);
+        b.set(upShade(o.col ?? UP_PLATE, 0.7), 1, part);
+        b.poly(Q, vadd(O, N)); // the back
+        b.set(DARK, 0, part);
+        for (const [i, j, hit] of legs)
+            rod(b, vadd(hit.p, vmul(d, 0.03)), pt(i, j), 0.03 * s, 3);
+        if (o.name)
+            this.P[o.name] = P;
+        return P;
+    }
+    /**
+     * A slat-armour cage standing off the hull: looking along d at c, a w x h frame of n slats held `so` clear of the
+     * nearest surface behind it on stand-off brackets that reach the hull.
+     */
+    cage(c, d, w, h, n = 5, o = {}) {
+        const b = this.b, s = this.s;
+        d = vnorm(d);
+        const u = vnorm(o.u ?? (Math.abs(d[1]) > 0.9 ? [1, 0, 0] : vcross([0, 1, 0], d))), v = vcross(d, u), so = o.so ?? 0.26 * s, bar = o.bar ?? 0.035 * s, from = o.from ?? this.R * 2;
+        const at = (i, j) => vadd(c, vadd(vmul(u, i * w / 2), vmul(v, j * h / 2)));
+        let tmin = Infinity, part = 0;
+        const legs = [];
+        for (const [i, j] of o.legs ?? [[-0.8, -0.7], [0.8, -0.7], [0.8, 0.7], [-0.8, 0.7]]) {
+            const hit = this.cast(at(i, j), d, from);
+            if (hit && hit.part < 2.5)
+                legs.push([i, j, hit]);
+        }
+        for (let i = -1; i <= 1; i += 0.25)
+            for (let j = -1; j <= 1; j += 0.25) {
+                const hit = this.cast(at(i, j), d, from);
+                if (hit)
+                    tmin = Math.min(tmin, hit.t);
+            }
+        const near = legs.filter((l) => l[2].t - tmin < (o.reach ?? 1.2 * s));
+        if (near.length < 2)
+            return this.skip(`cage ${c.map((x) => x.toFixed(2))}`, "nothing to stand it on");
+        part = o.part ?? near[0][2].part;
+        const C = vadd(vsub(c, vmul(d, from)), vmul(d, tmin - so)), pt = (i, j) => vadd(C, vadd(vmul(u, i * w / 2), vmul(v, j * h / 2)));
+        b.set(GUN, 0, part);
+        for (const i of [-1, 1])
+            this.obox(pt(i, 0), u, v, d, bar, h / 2 + bar, bar, "");
+        if (o.mid)
+            this.obox(pt(0, 0), u, v, d, bar * 0.8, h / 2, bar * 0.8, "yY");
+        b.set(STEEL, 0, part);
+        for (let k = 0; k < n; k++)
+            this.obox(vadd(pt(0, n > 1 ? -1 + (2 * k) / (n - 1) : 0), vmul(d, -bar * 0.2)), u, v, d, w / 2, bar * 0.55, bar * 1.5, "xX");
+        b.set(DARK, 0, part);
+        for (const [i, j, hit] of near)
+            rod(b, vadd(hit.p, vmul(d, 0.03)), vadd(pt(i, j), vmul(d, -bar)), bar * 0.7, 3);
+        return { C, u, v, part };
+    }
+    /**
+     * A side skirt (track guard) of n plates along x0..x1 on the flank `side` (+1 right, -1 left): each plate hangs from
+     * a flange bolted to the hull at yTop and drops to yBot clear of whatever is behind it (nacelles, the old skirts).
+     */
+    skirt(side, x0, x1, yTop, yBot, n, o = {}) {
+        const b = this.b, s = this.s, d = [0, 0, -side], th = o.th ?? 0.05 * s, gap = o.gap ?? 0.05 * s, fl = o.flange ?? 0.14 * s, seg = (x1 - x0) / n, out = [];
+        for (let k = 0; k < n; k++) {
+            const a = x0 + k * seg + 0.035 * s, c = x0 + (k + 1) * seg - 0.035 * s, what = `skirt ${side > 0 ? "right" : "left"} ${k}`;
+            const hA = this.cast([a, yTop, 0], d), hC = this.cast([c, yTop, 0], d), hM = this.cast([(a + c) / 2, yTop, 0], d);
+            if (!hA || !hC || !hM) {
+                this.skip(what, "no hull to hang it on");
+                continue;
+            }
+            if (hA.part || hC.part || this.noGo(hA) || this.noGo(hC) || this.noGo(hM)) {
+                this.skip(what, "glass, light or moving part");
+                continue;
+            }
+            let zo = 0; // the outermost |z| behind the plate
+            for (let i = 0; i <= 4; i++)
+                for (let j = 0; j <= 4; j++) {
+                    const hit = this.cast([a + (c - a) * i / 4, yTop + (yBot - yTop) * j / 4, 0], d);
+                    if (hit && hit.part < 0.5)
+                        zo = Math.max(zo, side * hit.p[2]);
+                }
+            const zt = Math.min(side * hA.p[2], side * hC.p[2], side * hM.p[2]) - 0.02 * s, z1 = zo + gap;
+            if (z1 - zt > (o.reach ?? 0.7 * s)) {
+                this.skip(what, "too far off the hull");
+                continue;
+            }
+            const yF = yTop - fl, P = (x, y, z) => [x, y, side * z], ins = [(a + c) / 2, (yTop + yBot) / 2, side * (zt - 1)];
+            b.set(GUN, 0, 0);
+            b.poly([P(a, yTop, zt), P(c, yTop, zt), P(c, yF + th * 0.6, z1 + th), P(a, yF + th * 0.6, z1 + th)], ins); // flange top
+            b.poly([P(a, yTop - th * 1.6, zt), P(c, yTop - th * 1.6, zt), P(c, yF - th, z1), P(a, yF - th, z1)], [(a + c) / 2, yTop + 1, side * z1]); // flange underside
+            b.set(k % 2 ? UP_PLATE2 : UP_PLATE, 1, 0);
+            const cut = o.cut ?? 0.1 * s; // the lower corners are cut
+            b.poly([P(a, yF + th * 0.6, z1 + th), P(c, yF + th * 0.6, z1 + th), P(c, yBot + cut, z1 + th), P(c - cut, yBot, z1 + th), P(a + cut, yBot, z1 + th), P(a, yBot + cut, z1 + th)], ins);
+            b.set(upShade(UP_PLATE2, exports.EDGE_DARK), 1, 0);
+            b.poly([P(a, yTop, zt), P(a, yF + th * 0.6, z1 + th), P(a, yBot + cut, z1 + th), P(a, yBot + cut, z1), P(a, yF - th, z1), P(a, yTop - th * 1.6, zt)], [(a + c) / 2, yF, side * z1]);
+            b.poly([P(c, yTop, zt), P(c, yF + th * 0.6, z1 + th), P(c, yBot + cut, z1 + th), P(c, yBot + cut, z1), P(c, yF - th, z1), P(c, yTop - th * 1.6, zt)], [(a + c) / 2, yF, side * z1]);
+            b.poly([P(a + cut, yBot, z1 + th), P(c - cut, yBot, z1 + th), P(c - cut, yBot, z1), P(a + cut, yBot, z1)], [(a + c) / 2, yBot + 1, side * z1]);
+            const F = [P(a, yBot, z1 + th), P(c, yBot, z1 + th), P(c, yF, z1 + th), P(a, yF, z1 + th)], N = [0, 0, side], Pl = { F: side > 0 ? F : [F[1], F[0], F[3], F[2]], N, part: 0, c: qc(F) };
+            if (o.name)
+                this.P[`${o.name}${side > 0 ? "R" : "L"}${k}`] = Pl;
+            out.push(Pl);
+        }
+        return out;
+    }
+    /** The (u0..u1, v0..v1) part of a plate as a plate of its own (to set an emblem or bricks on part of a face). */
+    sub(P, u0, u1, v0, v1) { return P && { F: [qp(P.F, u0, v0), qp(P.F, u1, v0), qp(P.F, u1, v1), qp(P.F, u0, v1)], N: P.N, part: P.part, c: qp(P.F, (u0 + u1) / 2, (v0 + v1) / 2) }; }
+    /** The middle of a plate cut square (side: `k` of its height): where an emblem goes. */
+    square(P, k = 1) {
+        if (!P)
+            return null;
+        const w = Math.hypot(...vsub(P.F[1], P.F[0])), h = Math.hypot(...vsub(P.F[3], P.F[0])), a = Math.min(1, (h * k) / w) / 2, e = Math.min(1, w / h, k) / 2;
+        return this.sub(P, 0.5 - a, 0.5 + a, 0.5 - e, 0.5 + e);
+    }
+    /** Team-glow trim along an edge of a plate (0 bottom, 1 right, 2 top, 3 left): a lit line wd wide, set in from the edge. */
+    trim(P, edge = 2, wd = 0.07 * this.s, a = 0.06, c = 0.94, inset = 0.5) {
+        if (!P)
+            return;
+        const b = this.b, F = P.F, L = edge % 2 ? Math.hypot(...vsub(F[1], F[0])) : Math.hypot(...vsub(F[3], F[0])), k0 = (wd * inset) / L, k1 = k0 + wd / L, o = vmul(P.N, 0.03);
+        const q = edge === 0 ? [[a, k0], [c, k0], [c, k1], [a, k1]] : edge === 2 ? [[a, 1 - k1], [c, 1 - k1], [c, 1 - k0], [a, 1 - k0]] : edge === 3 ? [[k0, a], [k1, a], [k1, c], [k0, c]] : [[1 - k1, a], [1 - k0, a], [1 - k0, c], [1 - k1, c]];
+        b.set([1, 1, 1], 2, P.part);
+        b.poly(q.map(([u, v]) => vadd(qp(F, u, v), o)), vsub(P.c, P.N));
+    }
+    /** The rank emblem: n self-lit chevrons (material 4) on a dark badge plate where the ray along d through c meets the hull. */
+    chevron(c, d, size, n = 2, o = {}) {
+        const P = "on" in o ? o.on : this.plate(c, d, size * 1.5, size * 1.5, { th: 0.035 * this.s, bev: size * 0.12, col: [0.17, 0.18, 0.18], mat: 0, name: undefined, ...o });
+        if (!P)
+            return null;
+        const b = this.b, F = P.F, lift = vmul(P.N, 0.03), t = 0.11, rise = 0.22, w = 0.3, step = n > 1 ? Math.min(0.24, 0.5 / (n - 1)) : 0;
+        b.set(UP_GOLD, 4, P.part);
+        for (let k = 0; k < n; k++) {
+            const y0 = 0.5 - ((n - 1) * step + rise + t) / 2 + k * step, Y = (y) => y;
+            for (const m of [-1, 1])
+                b.poly([[0.5, Y(y0 + rise)], [0.5 + m * w, Y(y0)], [0.5 + m * w, Y(y0 + t)], [0.5, Y(y0 + rise + t)]].map(([x, y]) => vadd(qp(F, x, y), lift)), vsub(P.c, P.N));
+        }
+        return P;
+    }
+    /**
+     * A gun shield on the main weapon: a raked slab with cut corners standing across the barrel at (x, y, z), half height
+     * hy and half width hz, with a lit trim line on its upper edge. `pitch` (rad, about the z axis through (px, py))
+     * lays it across a raised barrel.
+     */
+    shield(x, y, z, hy, hz, part, o = {}) {
+        const b = this.b, s = this.s, th = o.th ?? 0.05 * s, rake = o.rake ?? 0.12, m = b.mark(), k = 0.55;
+        const ring = [[-hy, -hz * k], [-hy * k, -hz], [hy * k, -hz], [hy, -hz * k], [hy, hz * k], [hy * k, hz], [-hy * k, hz], [-hy, hz * k]];
+        const fr = ring.map(([yy, zz]) => [x + th - rake * yy, y + yy, z + zz]), bk = ring.map(([yy, zz]) => [x - th - rake * yy, y + yy, z + zz]), ins = [x, y, z];
+        b.set(UP_PLATE, 1, part);
+        b.poly(fr, ins);
+        b.set(UP_PLATE2, 1, part);
+        b.poly(bk, ins);
+        b.set(upShade(UP_PLATE2, exports.EDGE_DARK), 1, part);
+        for (let i = 0; i < 8; i++)
+            b.poly([bk[i], bk[(i + 1) % 8], fr[(i + 1) % 8], fr[i]], ins);
+        b.set([1, 1, 1], 2, part);
+        const ty = hy * 0.78, tw = 0.035 * s;
+        b.poly([[x + th + 0.03 - rake * (ty - tw), y + ty - tw, z - hz * 0.62], [x + th + 0.03 - rake * (ty - tw), y + ty - tw, z + hz * 0.62], [x + th + 0.03 - rake * (ty + tw), y + ty + tw, z + hz * 0.62], [x + th + 0.03 - rake * (ty + tw), y + ty + tw, z - hz * 0.62]], ins);
+        if (o.pitch)
+            b.rotZ(m, o.pitch, o.px ?? x, o.py ?? y);
+    }
+    /** A pennant pole on the deck at (x, z): a thin pole and a team-lit pennant streaming aft. */
+    pennant(x, z, h, o = {}) {
+        const hit = this.deck(x, z, o.from);
+        if (!hit || this.noGo(hit))
+            return this.skip(`pennant ${x},${z}`, "no deck under it");
+        const b = this.b, s = this.s, y = hit.p[1] - 0.02, part = o.part ?? hit.part, L = o.len ?? 0.95 * s, fh = o.fh ?? 0.4 * s;
+        b.set(GUN, 0, part);
+        rod(b, [x, y, z], [x, y + h, z], 0.028 * s, 3);
+        b.set(UP_GOLD, 4, part);
+        this.obox([x, y + h + 0.03 * s, z], [1, 0, 0], [0, 1, 0], [0, 0, 1], 0.04 * s, 0.04 * s, 0.04 * s, "y");
+        b.set([1, 1, 1], 2, part);
+        const A = [x - 0.03 * s, y + h - 0.02 * s, z], B = [x - 0.03 * s, y + h - 0.02 * s - fh, z], C = [x - L, y + h - 0.02 * s - fh * 0.62, z];
+        b.tri(A, B, C, [x, y, z + 1]);
+        b.tri(A, B, C, [x, y, z - 1]);
+    }
+    mir(fn) { fn(1); fn(-1); }
+}
+/**
+ * Moves the add-on's faces clear of the base faces they would z-fight with: the add-on is a separate mesh, so the
+ * file's deFight pass (which only sees one mesh) cannot do it. Same rule: same facing, overlapping, less than DF_OFF
+ * apart and differently coloured: the add-on face goes out to DF_OFF in front of the base face.
+ */
+function upClear(mesh, T) {
+    const d = mesh.verts, VF = exports.VERTEX_FLOATS, n = Math.floor(d.length / (3 * VF));
+    let moved = 0;
+    const ov = (A, B) => {
+        for (const S of [A, B])
+            for (let i = 0; i < 3; i++) {
+                const p = S[i], q = S[(i + 1) % 3], ex = q[1] - p[1], ey = p[0] - q[0], tol = Math.hypot(ex, ey) * 0.003;
+                let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+                for (const w of A) { const s = w[0] * ex + w[1] * ey; a0 = Math.min(a0, s); a1 = Math.max(a1, s); }
+                for (const w of B) { const s = w[0] * ex + w[1] * ey; b0 = Math.min(b0, s); b1 = Math.max(b1, s); }
+                if (a1 <= b0 + tol || b1 <= a0 + tol)
+                    return false;
+            }
+        return true;
+    };
+    for (let pass = 0; pass < 3; pass++) {
+        let any = 0;
+        for (let t = 0; t < n; t++) {
+            const o = t * 3 * VF, A = [0, 1, 2].map((k) => [d[o + k * VF], d[o + k * VF + 1], d[o + k * VF + 2]]);
+            let N = vcross(vsub(A[1], A[0]), vsub(A[2], A[0]));
+            const l = Math.hypot(N[0], N[1], N[2]);
+            if (l < 1e-9)
+                continue;
+            N = vmul(N, 1 / l);
+            const ab = [Math.abs(N[0]), Math.abs(N[1]), Math.abs(N[2])], ax = ab[0] > ab[1] && ab[0] > ab[2] ? 0 : ab[1] > ab[2] ? 1 : 2;
+            const pr = (p) => (ax === 0 ? [p[1], p[2]] : ax === 1 ? [p[0], p[2]] : [p[0], p[1]]);
+            const m = vmul(vadd(vadd(A[0], A[1]), A[2]), 1 / 3), r = Math.max(...A.map((p) => Math.hypot(p[0] - m[0], p[1] - m[1], p[2] - m[2])));
+            let push = 0;
+            for (const B of T) {
+                if (N[0] * B.n[0] + N[1] * B.n[1] + N[2] * B.n[2] < 0.9995)
+                    continue;
+                const gap = vdot(B.n, vsub(m, B.m));
+                if (Math.abs(gap) >= DF_OFF - 1e-4 || Math.hypot(m[0] - B.m[0], m[1] - B.m[1], m[2] - B.m[2]) > r + B.r)
+                    continue;
+                if (Math.abs(d[o + 6] - B.col[0]) + Math.abs(d[o + 7] - B.col[1]) + Math.abs(d[o + 8] - B.col[2]) < 0.015 && d[o + 10] === B.mat)
+                    continue;
+                if (!ov(A.map(pr), [B.a, vadd(B.a, B.e1), vadd(B.a, B.e2)].map(pr)))
+                    continue;
+                push = Math.max(push, DF_OFF + 0.002 - gap);
+            }
+            if (push > 0) {
+                for (let v = 0; v < 3; v++)
+                    for (let c = 0; c < 3; c++)
+                        d[o + v * VF + c] += N[c] * push;
+                moved++;
+                any++;
+            }
+        }
+        if (!any)
+            break;
+    }
+    return moved;
+}
+/**
+ * Shared by the hover tanks: the glacis plate (grade 2) and the row of reactive bricks ahead of it (4); the flank
+ * plates, laid on the old skirt plates at grade 2 and riding on the new, deeper skirts from grade 3; bricks on the
+ * front skirts (4); the lit trim and the rank chevron on the middle skirt (5). K: gx, gw, gz the glacis plate's centre
+ * x, length and width, gy a height above the glacis and under the gun; ex, ew the brick row; sx0, sx1, sT, sB the
+ * skirts; px the two flank plates' x at grade 2, py, pw, ph their height and size; fn the upper flank's inward normal
+ * (y, z), fc its centre (y, z), fa / ff the x of the strip aft and of the brick forward of the team stripe.
+ */
+function upTankHull(U, g, K) {
+    const SK = (m, k) => U.P[`skirt${m > 0 ? "R" : "L"}${k}`];
+    const gl = U.plate([K.gx, K.gy, 0], [0, -1, 0], K.gw, K.gz, { name: "glacis", from: 0, cover: 0.08 * U.s });
+    U.rivets(gl, [[0.1, 0.06], [0.9, 0.06], [0.1, 0.94], [0.9, 0.94], [0.5, 0.06], [0.5, 0.94]]);
+    if (g >= 3)
+        U.mir((m) => U.skirt(m, K.sx0, K.sx1, K.sT, K.sB, 3, { name: "skirt" }));
+    U.mir((m) => {
+        const f = U.plate([K.fa, K.fc[0], m * K.fc[1]], [0, -K.fn[0], -K.fn[1] * m], K.fw ?? 0.95, K.fh ?? 0.26, { name: "flank" + m, col: UP_PLATE2 });
+        U.rivets(f, [[0.08, 0.5], [0.92, 0.5]]);
+        for (const k of [0, 2]) {
+            const p = g >= 3 ? U.blocks(SK(m, k), 1, 1, 0.06, 0.94, 0.5, 0.94, 0.05 * U.s, UP_PLATE)[0] : U.plate([K.px[k / 2], K.py, m * 4], [0, 0, -m], K.pw, K.ph);
+            U.rivets(p, [[0.06, 0.2], [0.94, 0.2], [0.06, 0.8], [0.94, 0.8]]);
+            U.P[`side${m}${k}`] = p;
+        }
+    });
+    if (g >= 4) {
+        U.era([K.ex, K.gy, 0], [0, -1, 0], K.ew, K.gz, 1, K.en ?? 5, { from: 0, cover: 0.08 * U.s, tol: 0.1 * U.s });
+        U.mir((m) => {
+            U.era([K.ff, K.fc[0], m * K.fc[1]], [0, -K.fn[0], -K.fn[1] * m], 0.4, K.fh ?? 0.26, 1, 1);
+            U.blocks(SK(m, 2), 2, 1, 0.06, 0.94, 0.06, 0.46);
+        });
+    }
+    if (g >= 5) {
+        U.trim(gl, 3);
+        U.trim(gl, 1);
+        U.mir((m) => {
+            U.trim(U.P["flank" + m], 2, 0.05 * U.s);
+            for (const k of [0, 2])
+                U.trim(U.P[`side${m}${k}`], 2, 0.05 * U.s);
+            U.chevron(null, null, 0, 2, { on: U.square(SK(m, 1), 1.25) });
+        });
+    }
+}
+/** Lancer (light hover tank). */
+function upLancer(U, g) {
+    upTankHull(U, g, { gx: 2.64, gy: 1.3, gw: 0.56, gz: 1.9, ex: 3.1, ew: 0.3, sx0: -2.95, sx1: 2.4, sT: 0.86, sB: 0.16, px: [-1.8, 1.4], py: 0.58, pw: 1.3, ph: 0.36, fn: [0.66, 0.75], fc: [0.975, 1.61], fa: -2.3, ff: 2.05, fh: 0.24 });
+    U.mir((m) => U.spaced([0.1, 1.6, m * 3], [0, 0, -m], 0.95, 0.38, { name: "cheek" + m }));
+    U.patch([1.25, 1.4, -1.0], [0, -1, 0], 0.45, 0.35, 0.2, { from: 0 });
+    U.patch([-3.5, 0.75, 0.2], [1, 0, 0], 0.6, 0.3, -0.1);
+    if (g < 3)
+        return;
+    U.mast(-2.6, 0.95, 1.5);
+    U.crate(-2.2, -0.4, 0.4, 0.2, 0.3, 0.1);
+    U.jerry(-1.75, 0.3, 2, Math.PI / 2);
+    if (g < 4)
+        return;
+    U.mir((m) => {
+        U.blocks(U.P["cheek" + m], 2, 1, m > 0 ? 0.04 : 0.48, m > 0 ? 0.52 : 0.96, 0.1, 0.9);
+        U.smoke([-0.5, 1.72, m * 3], [0, 0, -m], 3);
+    });
+    U.cage([-5, 0.85, 0], [1, 0, 0], 2.6, 0.75, 4);
+    if (g < 5)
+        return;
+    U.mir((m) => U.trim(U.P["cheek" + m], 2, 0.05));
+    U.shield(1.86, 1.6, 0, 0.3, 0.48, 2);
+    U.pennant(-1.0, 0, 1.3);
+}
+/** Hammer (mortar carrier) and Flak: the medium hover hull. */
+function upMediumHull(U, g) {
+    upTankHull(U, g, { gx: 3.08, gy: 1.6, gw: 0.56, gz: 2.2, ex: 3.56, ew: 0.3, sx0: -3.3, sx1: 2.85, sT: 0.92, sB: 0.16, px: [-2.0, 1.6], py: 0.62, pw: 1.45, ph: 0.38, fn: [0.707, 0.707], fc: [1.115, 1.815], fa: -2.65, ff: 2.5, fh: 0.3 });
+}
+function upHammer(U, g) {
+    upMediumHull(U, g);
+    U.mir((m) => {
+        const t = U.plate([0.25, 2.3, m * 3], [0, 0, -m], 0.9, 0.5, { name: "ring" + m, cover: 0.08 });
+        U.rivets(t, [[0.08, 0.12], [0.92, 0.12], [0.08, 0.88], [0.92, 0.88]]);
+    });
+    U.patch([1.7, 1.7, 0.25], [0, -1, 0], 0.5, 0.4, -0.25, { from: 0 });
+    U.patch([-2.6, 1.3, -3], [0, 0, 1], 0.6, 0.3, 0.1);
+    if (g < 3)
+        return;
+    U.mast(-3.1, 1.15, 1.7);
+    U.crate(-2.5, -0.5, 0.45, 0.22, 0.34, -0.1);
+    U.jerry(-1.9, 0.5, 2, Math.PI / 2);
+    U.reel(1.7, -1.1, 0.3, 0.2, "z");
+    if (g < 4)
+        return;
+    U.era([3, 1.76, 0], [-1, 0, 0], 0.8, 0.24, 2, 1);
+    U.mir((m) => {
+        U.era([0.85, 1.83, m * 0.85], [-0.7, 0, -0.7 * m], 0.8, 0.18, 2, 1);
+        U.blocks(U.P["ring" + m], 2, 1, m > 0 ? 0.04 : 0.4, m > 0 ? 0.6 : 0.96, 0.1, 0.9);
+        U.smoke([-0.3, 2.3, m * 3], [0, 0, -m], 3);
+        U.cage([-5, 0.95, m * 1.15], [1, 0, 0], 1.0, 0.8, 4);
+    });
+    if (g < 5)
+        return;
+    U.mir((m) => U.trim(U.P["ring" + m], 2, 0.05));
+    U.shield(1.0, 2.25, 0, 0.6, 0.72, 1, { pitch: 0.95, px: 0.2, py: 2.25 });
+    U.pennant(-3.1, -0.9, 1.5);
+}
+function upFlak(U, g) {
+    upMediumHull(U, g);
+    U.mir((m) => U.plate([0.5, 2.36, m * 3], [0, 0, -m], 0.8, 0.32, { name: "cab" + m, cover: 0.08 }));
+    U.plate([-3, 2.05, 0], [1, 0, 0], 1.4, 0.8, { name: "cabrear", cover: 0.08 });
+    U.patch([1.9, 1.7, 0.9], [0, -1, 0], 0.5, 0.4, -0.25, { from: 0 });
+    U.patch([-2.6, 1.3, -3], [0, 0, 1], 0.6, 0.3, 0.1);
+    if (g < 3)
+        return;
+    U.mast(-3.1, 1.15, 1.7);
+    U.crate(-2.5, -0.5, 0.45, 0.22, 0.34, -0.1);
+    U.jerry(-1.9, 0.5, 2, Math.PI / 2);
+    U.reel(1.7, -1.1, 0.3, 0.2, "z");
+    if (g < 4)
+        return;
+    U.era([1.1, 2.35, 0], [-0.83, -0.55, 0], 0.66, 0.4, 2, 1);
+    U.mir((m) => U.smoke([-0.85, 2.4, m * 3], [0, 0, -m], 3));
+    U.cage([-5, 0.95, 0], [1, 0, 0], 3.0, 0.8, 4);
+    if (g < 5)
+        return;
+    U.mir((m) => {
+        U.trim(U.P["cab" + m], 2, 0.05);
+        U.shield(1.45, 2.1, m * 0.625, 0.28, 0.32, 1, { pitch: 0.6, px: 0.6, py: 2.1 });
+    });
+    U.trim(U.P.cabrear, 2, 0.06);
+    U.pennant(-3.1, -0.9, 1.5);
+}
+/** Salvo (rocket tank). */
+function upSalvo(U, g) {
+    upTankHull(U, g, { gx: 2.82, gy: 1.6, gw: 0.56, gz: 2.1, ex: 3.3, ew: 0.3, sx0: -3.1, sx1: 2.65, sT: 0.88, sB: 0.16, px: [-1.87, 1.47], py: 0.6, pw: 1.35, ph: 0.38, fn: [0.66, 0.75], fc: [1.07, 1.75], fa: -2.5, ff: 2.2, fh: 0.28 });
+    U.mir((m) => {
+        U.plate([0.2, 2.75, m * 3], [0, 0, -m], 2.3, 0.56, { name: "pod" + m, cover: 0.08 });
+        U.rivets(U.P["pod" + m], [[0.04, 0.15], [0.96, 0.15], [0.04, 0.85], [0.96, 0.85], [0.5, 0.15], [0.5, 0.85]]);
+    });
+    U.patch([1.9, 1.7, 0.9], [0, -1, 0], 0.5, 0.4, -0.25, { from: 0 });
+    U.patch([-2.6, 1.2, -3], [0, 0, 1], 0.6, 0.3, 0.1);
+    if (g < 3)
+        return;
+    U.mast(-3.0, 1.2, 1.7);
+    U.crate(-2.3, 0.35, 0.36, 0.2, 0.3, 0.1);
+    U.jerry(-2.4, -0.55, 2, 0);
+    if (g < 4)
+        return;
+    U.mir((m) => {
+        U.era([1.2, 2.12, m * 0.42], [-0.85, -0.52, 0], 0.45, 0.4, 1, 1);
+        U.blocks(U.P["pod" + m], 3, 1, m > 0 ? 0.03 : 0.42, m > 0 ? 0.58 : 0.97, 0.12, 0.88);
+        U.smoke([-0.75, 1.95, m * 3], [0, 0, -m], 3);
+    });
+    U.cage([-5, 0.9, 0], [1, 0, 0], 2.9, 0.78, 4);
+    if (g < 5)
+        return;
+    U.mir((m) => U.trim(U.P["pod" + m], 2, 0.05));
+    U.shield(1.5, 2.3, 0, 0.26, 0.42, 2);
+    U.pennant(-1.0, 0, 1.3);
+}
+/** Bastion (heavy hover tank): the flank plates go on the bolted side armour, the skirts hang under them. */
+function upBastion(U, g) {
+    const SK = (m, k) => U.P[`skirt${m > 0 ? "R" : "L"}${k}`];
+    const gl = U.plate([3.86, 2.0, 0], [0, -1, 0], 0.62, 2.9, { name: "glacis", from: 0, cover: 0.1 });
+    U.rivets(gl, [[0.1, 0.05], [0.9, 0.05], [0.1, 0.95], [0.9, 0.95], [0.5, 0.05], [0.5, 0.95], [0.1, 0.5], [0.9, 0.5]]);
+    U.mir((m) => {
+        [[-2.62, 1.1], [-0.38, 1.6], [2.12, 1.6]].forEach(([x, w], k) => {
+            const p = U.plate([x, 0.85, m * 4], [0, 0, -m], w, 0.44, { name: `side${m}${k}`, cover: 0.06, col: k % 2 ? UP_PLATE2 : UP_PLATE });
+            U.rivets(p, [[0.04, 0.15], [0.96, 0.15], [0.04, 0.85], [0.96, 0.85]]);
+        });
+        U.spaced([-0.1, 2.34, m * 3], [0, 0, -m], 1.2, 0.56, { name: "cheek" + m });
+    });
+    U.patch([2.6, 2.0, -1.2], [0, -1, 0], 0.6, 0.45, 0.2, { from: 0 });
+    U.patch([-5, 1.62, 0.45], [1, 0, 0], 0.7, 0.36, -0.1);
+    if (g < 3)
+        return;
+    U.mir((m) => U.skirt(m, -3.7, 3.3, 0.56, 0.1, 4, { name: "skirt" }));
+    U.mast(-4.0, 0, 2.0);
+    U.crate(-3.1, 0.75, 0.5, 0.25, 0.4, 0.1);
+    U.jerry(-3.5, -0.2, 3, Math.PI / 2);
+    U.reel(-2.9, -1.0, 0.34, 0.22, "x");
+    if (g < 4)
+        return;
+    U.era([4.36, 2.0, 0], [0, -1, 0], 0.34, 3.0, 1, 6, { from: 0, cover: 0.1, tol: 0.12 });
+    U.mir((m) => {
+        U.blocks(U.P[`side${m}2`], 4, 1, 0.03, 0.97, 0.1, 0.9);
+        U.blocks(U.spaced([1.22, 2.3, m * 3], [0, 0, -m], 0.86, 0.5, { name: "brow" + m, col: UP_PLATE2 }), 2, 2, 0.04, 0.96, 0.06, 0.94);
+        U.blocks(SK(m, 3), 2, 1, 0.06, 0.94, 0.1, 0.9, 0.08 * U.s);
+        U.smoke([-0.9, 2.5, m * 3], [0, 0, -m], 3);
+    });
+    U.cage([-6, 1.1, 0], [1, 0, 0], 3.4, 0.95, 5);
+    if (g < 5)
+        return;
+    U.trim(gl, 3);
+    U.trim(gl, 1);
+    U.mir((m) => {
+        for (let k = 0; k < 3; k++)
+            U.trim(U.P[`side${m}${k}`], 2, 0.06);
+        U.trim(U.P["cheek" + m], 2, 0.06);
+        U.chevron(null, null, 0, 3, { on: U.square(U.P[`side${m}1`], 1.3) });
+    });
+    U.shield(2.0, 2.37, 0, 0.45, 0.8, 2);
+    U.pennant(-1.7, 0, 1.6);
+}
+const UP_KITS = {
+    light: [1.0, upLancer], heavy: [1.3, upBastion], artillery: [1.1, upHammer], flak: [1.1, upFlak], rockettank: [1.1, upSalvo],
+};
+const upBase = new Map(), upCache = new Map();
+/**
+ * The add-on mesh of a vehicle kind's upgrade kit at a grade (2 to 5, cumulative; null at grade 1 and for kinds without
+ * a kit). Draw it with the vehicle's own instance data: it carries the base mesh's pivot, hover, bob, recoil and sizes.
+ */
+function vehicleUpgrade(kind, grade) {
+    const g = Math.min(5, Math.floor(grade)), kit = UP_KITS[kind];
+    if (!kit || !(g >= 2))
+        return null;
+    const key = `${kind}~G${g}`;
+    let m = upCache.get(key);
+    if (m)
+        return m;
+    let base = upBase.get(kind);
+    if (!base) {
+        const lo = LO;
+        try {
+            base = buildKind(kind);
+        }
+        finally {
+            LO = lo;
+        }
+        upBase.set(kind, base);
+    }
+    const U = new UpKit(kind, base, kit[0]);
+    kit[1](U, g);
+    m = U.b.build(base.pivot, base.hover, base.bob, base.recoil);
+    upClear(m, U.T);
+    deFight(m);
+    upClear(m, U.T);
+    m = { ...m, height: base.height, radius: base.radius, minY: base.minY, midY: base.midY };
+    if (base.rotors)
+        m.rotors = base.rotors;
+    upCache.set(key, m);
+    return m;
+}
+exports.vehicleUpgrade = vehicleUpgrade;
+/** Preview kinds "<kind>~G<g>" (g 2..5): the base mesh with its grade g kit merged in (tools/render_kind.js heavy~G5 ...). */
+function upPreview(k) {
+    const m = /^(.+)~G([2-5])$/.exec(k);
+    if (!m || !UP_KITS[m[1]])
+        return undefined;
+    const base = buildKindRaw(m[1]), up = vehicleUpgrade(m[1], +m[2]);
+    const verts = new Float32Array(base.verts.length + up.verts.length);
+    verts.set(base.verts);
+    verts.set(up.verts, base.verts.length);
+    return { ...base, verts, count: verts.length / exports.VERTEX_FLOATS };
+}
+// ---------------------------------------------------------------- end of the vehicle upgrade kits
 /** The near (detailed) mesh of a kind, with the base mesh's measured sizes (the detail never changes a footprint, a
  * height or a pivot); `lo`: the base mesh itself (far level of detail, outlines). */
 function buildKind(k, lo = false) {
@@ -6891,6 +7715,7 @@ function buildKindRaw(k) {
         case "shieldpod": return shieldPod();
         case "fbturret": return fbTurret();
         case "fbwall": return fbWall();
+        default: return upPreview(k); // "<kind>~G<g>": a vehicle with its upgrade kit (preview)
     }
 }
 /** Which mesh a data type uses: a few named ids, then the armour class. */

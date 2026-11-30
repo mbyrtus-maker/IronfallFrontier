@@ -247,6 +247,12 @@ function guestMsg(slot, m) {
             if (s.fkit)
                 s.fkit.laneOf.set(g.pilotId, Math.max(0, Math.min(3, m.lane)));
             break;
+        case "flBuy": // designer 29 Nov: a grade bought at the Command Core (the guest's own credits)
+            if (s.fkit) {
+                const why = flAtCore(s, g.pilotId) ? s.fkit.buyGrade(s, g.slot, m.what === "vehicle" ? "vehicle" : "loadout", s.d.typeIds.indexOf(String(m.type ?? ""))) : "notAtCore";
+                ctx.postMessage({ t: "gout", slot: g.slot, m: { t: "flBuyRes", what: m.what, type: m.type, reason: why } });
+            }
+            break;
         case "flGiveUp":
             if (s.kit)
                 (0, pilotkit_ts_1.kitGiveUp)(s, g.pilotId);
@@ -292,7 +298,7 @@ function guestSnapshots() {
         // Frontline HUD state (21 Nov: it rode only on the host's own snapshot message, so guests had no wave timer, pod
         // markers, missile locks, pings or AI pilot list): to each guest, reliably, at about 4 Hz
         if (s.fkit && (g.flN = ((g.flN ?? 0) + 1) % 5) === 0)
-            ctx.postMessage({ t: "gout", slot: g.slot, m: { t: "flside", fl: flSide(s, g.pilotId) } });
+            ctx.postMessage({ t: "gout", slot: g.slot, m: { t: "flside", fl: flSide(s, g.pilotId, g.slot) } });
     }
 }
 function newEncoder(s) {
@@ -1014,6 +1020,12 @@ ctx.onmessage = (ev) => {
                 if (sim && sim.kit)
                     (0, pilotkit_ts_1.kitGiveUp)(sim, scen.pilotId);
                 break;
+            case "flBuy": // designer 29 Nov: a grade bought at the Command Core
+                if (sim && sim.fkit) {
+                    const why = flAtCore(sim, scen.pilotId) ? sim.fkit.buyGrade(sim, 0, m.what === "vehicle" ? "vehicle" : "loadout", sim.d.typeIds.indexOf(String(m.type ?? ""))) : "notAtCore";
+                    ctx.postMessage({ t: "flBuyRes", what: m.what, type: m.type, reason: why });
+                }
+                break;
             case "flLane": // Frontline: the lane the Mule takes the pilot to after a respawn
                 if (sim && sim.fkit && Number.isInteger(m.lane)) // 3: respawn at the Core, no Mule; per pilot (21 Nov: one lane for every player)
                     sim.fkit.laneOf.set(scen.pilotId, Math.max(0, Math.min(3, m.lane)));
@@ -1127,8 +1139,10 @@ function flWave(s) {
 }
 /** Frontline HUD state for player pilot pilotId: resupply pods, its vehicle's missile locks, team 0's pings, the wave
  *  state and the AI pilots (the host's own snapshot message carries it; guests get it as "flside"). */
-function flSide(s, pilotId) {
-    return { drops: s.fkit.drops.map((q) => [q.pid, q.sx, q.sz, q.x, q.z, q.launch, q.land]), pods: s.fkit.pods.map((q) => [q.x, q.z, q.team, q.left]), locks: flLocks(s, pilotId), pings: s.fkit.pingsOf(s, 0).map((q) => [Math.round(q.x), Math.round(q.z), q.kind, q.who, Math.ceil((q.until - s.tick) / s.d.constants.tickRate)]), wave: flWave(s), bots: s.fkit.bots ? s.fkit.bots.status(s).map((q) => [q.id, q.name, q.team, q.role, q.lane, q.state, q.mode, q.eid, q.hp, q.deaths, q.down, q.rev]) : [] };
+function flSide(s, pilotId, slot = 0) {
+    const me = s.pilots.get(pilotId), F = s.fkit, pl = me ? me.player : slot, tm = me ? me.team : (F.pteam.get(pl) ?? 0);
+    const econ = F.R.grades ? { cr: F.creditsOf(pl), g: F.loadoutGrade(pl), vg: [...F.vgrade].filter(([k]) => Math.floor(k / 1000) === tm).map(([k, v]) => [k % 1000, v]), behind: F.behind[tm], streak: F.streak.get(pl) ?? 0, bounty: F.bountyOf(pl) } : null;
+    return { econ, drops: s.fkit.drops.map((q) => [q.pid, q.sx, q.sz, q.x, q.z, q.launch, q.land]), pods: s.fkit.pods.map((q) => [q.x, q.z, q.team, q.left]), locks: flLocks(s, pilotId), pings: s.fkit.pingsOf(s, 0).map((q) => [Math.round(q.x), Math.round(q.z), q.kind, q.who, Math.ceil((q.until - s.tick) / s.d.constants.tickRate)]), wave: flWave(s), bots: s.fkit.bots ? s.fkit.bots.status(s).map((q) => [q.id, q.name, q.team, q.role, q.lane, q.state, q.mode, q.eid, q.hp, q.deaths, q.down, q.rev]) : [] };
 }
 /** Frontline: the missile locks of the vehicle the player's pilot sits in (entity ids). */
 function flLocks(s, pilotId = scen.pilotId) {

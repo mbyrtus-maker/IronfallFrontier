@@ -76,7 +76,7 @@ function fkitRules(d) {
     const PF = F.pelletFalloff ?? {}, pellet = { full: PF.fullMetres ?? 20, minMul: PF.minMul ?? 0.4 };
     return { pellet, pace, swapSeconds: F.cellSwapSeconds ?? 1, spend, heli, lock, thirdW, jetEnergyMul: F.jetEnergyMul ?? 1, podNeed: F.podNeedFraction ?? 1, silo, roles, guns, grenades, armour, heal, cellShots, slot3, empty: F.slot3Empty ? wi(F.slot3Empty) : -1, calls: F.frontlineCalls ?? [], cells: F.heatCells ?? 4, small, hullMul, refillRadius: F.refillRadiusMetres ?? 40,
         refillTicks: Math.round((F.refillSeconds ?? 4) * d.constants.tickRate), defaultKit: F.defaultKit,
-        emptyRadius: F.aiEmptyVehicleRadiusMetres ?? 120, playerTagTicks: Math.round((F.playerVehicleTagSeconds ?? 45) * d.constants.tickRate) };
+        emptyRadius: F.aiEmptyVehicleRadiusMetres ?? 120, playerTagTicks: Math.round((F.playerVehicleTagSeconds ?? 45) * d.constants.tickRate), grades: F.grades ?? null };
 }
 /** Frontline: mOvh value of a laser locked by overheating until its cell is swapped. */
 exports.CELL_STUCK = 2 ** 30;
@@ -829,6 +829,141 @@ class FKit {
     ptag = new Map();
     /** vehicle id -> {pid, until}: an AI pilot on its way to climb into an empty vehicle (one per vehicle). */
     claims = new Map();
+    // ---- designer 29 Nov: gear grades 1-5 and credits (personal), vehicle grades per type (team-wide)
+    /** player -> credits */
+    credits = new Map();
+    /** player -> loadout grade (absent: 1) */
+    lgrade = new Map();
+    /** team * 1000 + vehicle type -> grade (absent: 1) */
+    vgrade = new Map();
+    /** player -> pilot kills since their last death (bounties) */
+    streak = new Map();
+    /** player -> team (players met so far) */
+    pteam = new Map();
+    /** per team: is it behind (comeback bonus)? set every 5 s */
+    behind = [false, false];
+    loadoutGrade(player) { return this.lgrade.get(player) ?? 1; }
+    vehicleGrade(team, type) { return this.vgrade.get(team * 1000 + type) ?? 1; }
+    creditsOf(player) { return this.credits.get(player) ?? 0; }
+    /** The bounty on player's head (0 below the streak threshold). */
+    bountyOf(player) {
+        const G = this.R.grades, n = this.streak.get(player) ?? 0;
+        return G && n >= G.bounty.fromStreak ? Math.min(G.bounty.max, G.bounty.perStreak * (n - G.bounty.fromStreak + 1)) : 0;
+    }
+    pay(sim, player, team, amount, why) {
+        if (!(amount > 0) || player < 0)
+            return;
+        const G = this.R.grades, k = this.behind[team] ? (why === "objective" ? G.comeback.objectiveMul : G.comeback.incomeMul) : 1;
+        this.credits.set(player, (this.credits.get(player) ?? 0) + Math.round(amount * k));
+    }
+    /** Damage multiplier from grades for a hit on slot e by the shooter pilot sim.hitPilot. */
+    gradeMul(sim, e) {
+        const G = this.R.grades;
+        if (!G)
+            return 1;
+        const d = sim.d, t = sim.etype[e];
+        let m = 1;
+        const sp = sim.hitPilot ? sim.pilots.get(sim.hitPilot) : undefined;
+        if (sp) {
+            if (sp.state === 1 && sp.player >= 0)
+                m *= 1 + G.loadoutDamagePerGrade * (this.loadoutGrade(sp.player) - 1);
+            else if (sp.state === 0 && sp.vehicle) {
+                const vs = sim.idToSlot.get(sp.vehicle);
+                if (vs !== undefined && !d.tStructure[sim.etype[vs]])
+                    m *= 1 + G.vehicleDamagePerGrade * (this.vehicleGrade(sim.team[vs], sim.etype[vs]) - 1);
+            }
+        }
+        if (t === d.pilotType) {
+            const pid = sim.slotPilot[e], p = pid ? sim.pilots.get(pid) : undefined;
+            if (p && p.player >= 0)
+                m *= 1 - G.loadoutArmourPerGrade * (this.loadoutGrade(p.player) - 1);
+        }
+        else if (d.tDriverSeat[t] >= 0 && !d.tStructure[t])
+            m *= 1 - G.vehicleArmourPerGrade * (this.vehicleGrade(sim.team[e], t) - 1);
+        return m;
+    }
+    /** A kill by pilot shooterPid of slot e (its hull reached 0), or of pilot victimPid (riders: e = -1). */
+    onKill(sim, shooterPid, e, victimPid = 0) {
+        const G = this.R.grades;
+        if (!G)
+            return;
+        const d = sim.d;
+        if (e >= 0 && sim.etype[e] === d.pilotType)
+            victimPid = sim.slotPilot[e];
+        const vp = victimPid ? sim.pilots.get(victimPid) : undefined;
+        let bounty = 0;
+        if (vp && vp.player >= 0) {
+            bounty = this.bountyOf(vp.player);
+            this.streak.set(vp.player, 0);
+        }
+        const sp = shooterPid ? sim.pilots.get(shooterPid) : undefined;
+        if (!sp || sp.player < 0)
+            return;
+        const I = G.income;
+        let amt = 0;
+        if (vp) {
+            amt = I.pilotKill + bounty;
+            this.streak.set(sp.player, (this.streak.get(sp.player) ?? 0) + 1);
+        }
+        else if (e >= 0) {
+            const t = sim.etype[e];
+            amt = d.tStructure[t] ? I.structureKill : d.tDriverSeat[t] >= 0 ? Math.round(I.vehicleKill * Math.max(0.5, Math.min(3, d.tHp[t] / 1500))) : I.troopKill;
+        }
+        this.pay(sim, sp.player, sp.team, amt, "kill");
+        if (bounty > 0)
+            sim.events.push(events_ts_1.EV.CALL_EFFECT, sim.tick, sp.team, shooterPid, victimPid, 0, bounty, 0, 0, 9); // bounty claimed (sub 9: a = shooter, b = victim, d = credits)
+    }
+    /** Buy the next grade: what "loadout" (player's own) or "vehicle" (type, for player's team). Returns null or a reason. */
+    buyGrade(sim, player, what, type = -1) {
+        const G = this.R.grades;
+        if (!G)
+            return "noGrades";
+        let team = this.pteam.get(player) ?? -1;
+        for (const p of sim.pilots.values())
+            if (p.player === player)
+                team = p.team;
+        if (team < 0)
+            return "noPilot";
+        const cur = what === "loadout" ? this.loadoutGrade(player) : this.vehicleGrade(team, type);
+        if (what === "vehicle" && !(type >= 0 && sim.d.tDriverSeat[type] >= 0 && !sim.d.tStructure[type] && type !== sim.d.pilotType))
+            return "badType";
+        if (cur >= G.max)
+            return "maxGrade";
+        const cost = (what === "loadout" ? G.loadoutCost : G.vehicleCost)[cur + 1];
+        if (this.creditsOf(player) < cost)
+            return "credits";
+        this.credits.set(player, this.creditsOf(player) - cost);
+        if (what === "loadout")
+            this.lgrade.set(player, cur + 1);
+        else
+            this.vgrade.set(team * 1000 + type, cur + 1);
+        return null;
+    }
+    econStep(sim) {
+        const G = this.R.grades;
+        if (!G)
+            return;
+        const tr = sim.d.constants.tickRate;
+        if (sim.tick % tr === 0) { // (a player waiting at the Core to drop has no pilot: the team is remembered)
+            for (const p of sim.pilots.values())
+                if (p.player >= 0)
+                    this.pteam.set(p.player, p.team);
+            for (const [pl, tm] of this.pteam)
+                this.pay(sim, pl, tm, G.income.perSecond, "income");
+        }
+        if (sim.tick % (5 * tr) === 0) { // behind: the team's structures hold clearly less of their health than the other's
+            const hp = [0, 0], mx = [0, 0];
+            for (let o = 0; o < sim.hi; o++) {
+                const t = sim.etype[o], tm = sim.team[o];
+                if (sim.alive[o] && tm < 2 && sim.d.tStructure[t]) {
+                    hp[tm] += Math.max(0, sim.hp[o]);
+                    mx[tm] += sim.d.tHp[t];
+                }
+            }
+            const f0 = mx[0] ? hp[0] / mx[0] : 1, f1 = mx[1] ? hp[1] / mx[1] : 1, by = G.comeback.behindBy;
+            this.behind = [f0 < f1 - by, f1 < f0 - by];
+        }
+    }
     /** The vehicle AI pilot pid is heading for (its live claim), or undefined. */
     claimOf(sim, pid) { for (const [vid, c] of this.claims) if (c.pid === pid && c.until > sim.tick) return vid; return undefined; }
     playerTag(sim, vid) { this.ptag.set(vid, sim.tick + this.R.playerTagTicks); }
@@ -884,6 +1019,7 @@ class FKit {
     step(sim) {
         if (sim.tick % 10 === 0)
             this.tagStep(sim);
+        this.econStep(sim);
         if (this.bots)
             this.bots.step(sim); // Frontline 4c: the AI pilots' brains
         if (sim.tick % (5 * sim.d.constants.tickRate) === 0)

@@ -162,6 +162,7 @@ const kindOfType = cd.typeIds.map((id, t) => (0, meshes_ts_1.kindFor)(id, unitDe
 const PROD_TYPE = cd.typeIds.map((id) => ["command-core", "foundry", "barracks", "air-pad"].includes(id));
 const familyOfType = cd.typeIds.map((id, t) => (0, icons_ts_1.iconFamily)(id, unitDef(id)?.armourClass ?? "structure", cd.tStructure[t] === 1, cd.tAir[t] === 1));
 const typeName = cd.typeIds.map((id) => (data.units.find((u) => u.id === id) ?? data.buildings.find((b) => b.id === id))?.name ?? id);
+const unitName = (id) => { const t = cd.typeIds.indexOf(id); return t >= 0 ? typeName[t].replace(/ Scout$/, "") : id; }; // designer 29 Nov (the armory)
 const weaponName = cd.weaponIds.map((id) => data.weapons.find((w) => w.id === id)?.name ?? id);
 const weaponClass = cd.weaponIds.map((_, w) => data_ts_1.DAMAGE_TYPES[cd.wDamageType[w]]);
 const W_CARBINE = cd.weaponIds.indexOf("pilot-carbine"), W_RIFLE = cd.weaponIds.indexOf("pilot-long-rifle");
@@ -947,6 +948,7 @@ function onWorkerMsg(ev) {
             flSimPings = m.fl?.pings ?? [];
             flWaveNow = m.fl?.wave ?? null;
             flBotsNow = m.fl?.bots ?? [];
+            flEconSeen(m.fl?.econ ?? null);
             flSquadNotice();
             flDownedEnts = new Set(flBotsNow.filter((q) => q[5] === "downed" && q[7]).map((q) => q[7])); // + downed human squadmates (flDownedFrame)
             onSnap(m);
@@ -955,6 +957,19 @@ function onWorkerMsg(ev) {
         case "flDropRes":
             flDropResult(m.reason);
             break;
+        case "flBuyRes": { // designer 29 Nov: a grade bought (or why not)
+            const R = { credits: "not enough credits", maxGrade: "already Grade 5", notAtCore: "go to your Command Core to upgrade", noPilot: "no pilot", badType: "not a vehicle" };
+            if (m.reason) {
+                notify(`UPGRADE · ${R[m.reason] ?? m.reason}`, "warn");
+                snd.ui("error");
+            }
+            else {
+                notify(m.what === "vehicle" ? `UPGRADED · your team's ${unitName(m.type)}s` : "UPGRADED · your gear", "good");
+                snd.ui("confirm");
+            }
+            setTimeout(flRenderPicker, 400);
+            break;
+        }
         case "c9":
             c9OnSide(m, performance.now());
             break; // C9: the fix-qa2 host sidecar
@@ -2279,7 +2294,7 @@ function flAmmoHtml(v, p) {
     };
     const nm = a?.mounts.length ? Math.max(...a.mounts.map((x) => x.mount)) : 2;
     const h3 = heavyNow();
-    return `<div class="note" style="margin-top:4px">${line("1 " + flName(w.gun), w.gun, 0)}${heatRow}${line("2 " + flName(w.role), w.role, 1)}${h3 >= 0 ? line("3 " + flName(h3), h3, 2) : ""}${line("G " + flName(w.grenade), w.grenade, nm)}<div>refill: stand by your Command Core or Barracks</div></div>`;
+    return `<div class="note" style="margin-top:4px">${line("1 " + flName(w.gun), w.gun, 0)}${heatRow}${line("2 " + flName(w.role), w.role, 1)}${h3 >= 0 ? line("3 " + flName(h3), h3, 2) : ""}${line("G " + flName(w.grenade), w.grenade, nm)}${flEconNow ? `<div>₵${flEconNow.cr} · gear Grade ${ROMAN[flEconNow.g]} · K at your Core to upgrade${flEconNow.bounty ? ` · bounty on you ₵${flEconNow.bounty}` : ""}</div>` : ""}<div>refill: stand by your Command Core or Barracks</div></div>`;
 }
 /** Frontline: is the player's pilot (on foot or in a vehicle) within 120 m of its own Command Core? */
 function flAtCore() {
@@ -2314,6 +2329,11 @@ function flPickerClick(e) {
         return;
     }
     const key = b.dataset.k, val = b.dataset.v;
+    if (key === "buy") { // designer 29 Nov: the armory
+        const [what, type] = val.split(":");
+        send({ t: "flBuy", what, type });
+        return;
+    }
     if (!flOwns(key, val)) { // a locked option: the first click arms the unlock, the second spends the tokens
         const pool = FL_POOL[key], id = flPoolId(key, val), tag = `${pool}:${id}`, cost = progression_ui_ts_1.c7a.flCost(pool, id);
         if (flUnlockArmed !== tag) {
@@ -2368,7 +2388,7 @@ function flPickerHtml() {
     const w = flWeapons();
     flKitSanitize();
     const lock = !progression_ui_ts_1.c7a.flAny() ? null : { owns: flOwns, cost: (key, val) => progression_ui_ts_1.c7a.flCost(FL_POOL[key], flPoolId(key, val)), tokens: progression_ui_ts_1.c7a.flTokens(), hide: flHideLocked, armed: flUnlockArmed, pool: (key, val) => `${FL_POOL[key]}:${flPoolId(key, val)}` };
-    return (0, loadout_ui_ts_1.loadoutHtml)(FL, flKit, data, lock) // designer 19 Nov: numbered steps in groups, icon cards (no Role: slot 2 is chosen); locked cards: token unlocks
+    return flArmoryHtml() + (0, loadout_ui_ts_1.loadoutHtml)(FL, flKit, data, lock) // designer 19 Nov: numbered steps in groups, icon cards (no Role: slot 2 is chosen); locked cards: token unlocks
         + (started ? `<div class="battleSub">1 ${flName(w.gun)} · 2 ${flName(w.role)} · G ${flName(w.grenade)} · ${FL.armour[flKit.armour].name} armour</div>` : ""); // designer 20 Nov: the start card's picker already shows the kit
 }
 /** 4c / 4d: who fights beside and against you at the chosen difficulty (start card). */
@@ -2380,6 +2400,41 @@ function flSquadLine() {
     return `<div class="battleSub">SQUAD · you${guests ? ` + ${guests} player${guests > 1 ? "s" : ""}` : ""}${a ? ` + ${names}` : ""} against ${e} Hegemony pilots · a player who joins takes an AI teammate's place</div>`;
 }
 /** The loadout picker on the start card and, while open, the in-game loadout panel (K at the Command Core). */
+/** Designer 29 Nov: the player's credits and grades (worker flSide econ). */
+let flEconNow = null, flEconKey = "";
+function flEconSeen(e) {
+    const prev = flEconNow;
+    flEconNow = e;
+    if (!e)
+        return;
+    if (prev && e.cr > prev.cr + 30 && e.streak > prev.streak)
+        notify(`+${e.cr - prev.cr} CREDITS${e.streak >= 3 ? ` · ${e.streak} kill streak · bounty on you: ${e.bounty}` : ""}`, "good");
+    const key = `${e.cr}|${e.g}|${e.vg.join(",")}|${e.behind}`, el = $("flKit");
+    if (key !== flEconKey && el && started && el.offsetParent !== null) { // (only while the loadout screen is open)
+        flEconKey = key;
+        flRenderPicker(); // the armory's buttons follow the credits
+    }
+}
+const FL_GRADE_VEHICLES = ["bastion", "lancer", "dart", "hammer", "salvo", "flak", "strider", "mech", "wasp", "gunship", "carrier"];
+const ROMAN = ["", "I", "II", "III", "IV", "V"];
+function flArmoryHtml() {
+    const G = FL?.grades, e = flEconNow;
+    if (!G || !e || !started)
+        return "";
+    const cost = (arr, g) => g >= G.max ? null : arr[g + 1];
+    const btn = (v, label, g, c, line) => `<button data-k="buy" data-v="${v}" class="lo-card lo-buy${c !== null && e.cr >= c ? "" : " dim"}" title="${esc(line)}"><span class="lo-grade">${ROMAN[g]}</span><span class="lo-n">${esc(label)}</span><span class="lo-s">${c === null ? "max grade" : `→ ${ROMAN[g + 1]} · ₵${c}`}</span></button>`;
+    const vg = new Map(e.vg);
+    const lg = e.g, lc = cost(G.loadoutCost, lg);
+    let cards = btn("loadout", "Your gear", lg, lc, `+${Math.round(G.loadoutDamagePerGrade * 100)}% damage, −${Math.round(G.loadoutArmourPerGrade * 100)}% damage taken per grade (yours only)`);
+    for (const id of FL_GRADE_VEHICLES) {
+        const t = cd.typeIds.indexOf(id);
+        if (t < 0)
+            continue;
+        const g = vg.get(t) ?? 1;
+        cards += btn(`vehicle:${id}`, unitName(id), g, cost(G.vehicleCost, g), `+${Math.round(G.vehicleDamagePerGrade * 100)}% damage, −${Math.round(G.vehicleArmourPerGrade * 100)}% damage taken per grade, for every ${unitName(id)} on your team`);
+    }
+    return `<div class="lo"><div class="lo-group"><div class="lo-g">Armory · ₵${e.cr}${e.behind ? " · <span style=\"color:#ffd23c\">behind: +25% credits</span>" : ""}</div><div class="lo-step"><div class="lo-h"><span class="lo-l">Upgrade</span><span class="lo-c">Grades I–V</span><span class="lo-hint">credits from kills, objectives and time · your gear is yours, vehicle grades are your team's · reset each match</span></div><div class="lo-row">${cards}</div></div></div></div>`;
+}
 function flRenderPicker() {
     let el = $("flKit");
     if (!FL || !flKit) {
@@ -13616,6 +13671,7 @@ G.__ironfall = {
     flShots() { return { own: playerShotsSeen, armed: !!armedCall, vm: vmInfo.kind }; },
     terrainLod(on) { R.terrainLod = !!on; return R.terrainLod; },
     cullStats() { return { terrainLod: [...R.terrainLodN], terrainCulled: R.terrainCulled, terrainChunks: R.terrainChunks?.length ?? 0, ...bigStats }; },
+    flEcon() { return flEconNow; },
     flTestGrant(pool, ids) { return progression_ui_ts_1.c7a.testGrant(pool, ids); }, // test aid: unlocks without tokens
     triBy(on) { if (on && !R.triBy) R.triBy = {}; return R.triBy ? { ...R.triBy } : null; }, // perf: triangles drawn per kind last frame
     flDropSlow(k) { flDropTimeK = k; return k; },

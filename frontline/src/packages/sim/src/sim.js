@@ -3208,6 +3208,8 @@ class Sim {
             p.hp = 0;
             fl |= events_ts_1.F_KILLED | events_ts_1.F_PILOT_KILL;
             this.stats.kills[shooterTeam]++;
+            if (this.fkit)
+                this.fkit.onKill(this, this.hitPilot, -1, p.id); // designer 29 Nov: a rider shot in its seat
             this.killSeat(vs, j);
         }
         this.logHit(shooterTeam, this.eid[vs], w, hpDmg, shd, fl);
@@ -10152,7 +10154,7 @@ class Sim {
         if (this.prog && this.prog.applied.size)
             dmg *= (0, progression_ts_1.progDamageMul)(this, this.hitPilot, w, e); // w2e: mastery (weapon damage, player-driven hull)
         if (this.fkit)
-            dmg *= this.fkit.damageMul(this, e); // Frontline: pilot armour
+            dmg *= this.fkit.damageMul(this, e) * this.fkit.gradeMul(this, e); // Frontline: pilot armour; gear / vehicle grades (designer 29 Nov)
         let bonus = 1;
         // constants read up front: a property load first reached late in a run (e.g. the
         // first backstab) deoptimised this function (bench/ticks.ts --trace-deopt evidence)
@@ -10230,8 +10232,11 @@ class Sim {
             }
             else
                 this.dying[this.nDying++] = e;
-            if (!friendly)
+            if (!friendly) {
                 this.stats.kills[shooterTeam]++;
+                if (this.fkit)
+                    this.fkit.onKill(this, this.hitPilot, e); // designer 29 Nov: credits, bounties
+            }
         }
         this.logHit(shooterTeam, this.eid[e], w, dmg, shd, fl | kf | (shd > 0 ? events_ts_1.F_SHIELD : 0));
     }
