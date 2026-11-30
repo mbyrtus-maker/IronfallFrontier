@@ -897,6 +897,11 @@ class FKit {
             this.streak.set(vp.player, 0);
         }
         const sp = shooterPid ? sim.pilots.get(shooterPid) : undefined;
+        if (vp && sp) {
+            sim.events.push(events_ts_1.EV.CALL_EFFECT, sim.tick, sp.team, shooterPid, victimPid, vp.player, sp.player, 0, 0, 14); // a pilot kill (sub 14: a shooter, b victim, c / d their players): trash talk, taunts
+            if (this.bots)
+                this.bots.onPilotKill(sim, shooterPid, victimPid);
+        }
         if (!sp || sp.player < 0)
             return;
         const I = G.income;
@@ -911,7 +916,7 @@ class FKit {
         }
         this.pay(sim, sp.player, sp.team, amt, "kill");
         if (bounty > 0)
-            sim.events.push(events_ts_1.EV.CALL_EFFECT, sim.tick, sp.team, shooterPid, victimPid, 0, bounty, 0, 0, 9); // bounty claimed (sub 9: a = shooter, b = victim, d = credits)
+            sim.events.push(events_ts_1.EV.CALL_EFFECT, sim.tick, sp.team, shooterPid, victimPid, 0, bounty, 0, 0, 13); // bounty claimed (sub 13: a = shooter, b = victim, d = credits)
     }
     /** Buy the next grade: what "loadout" (player's own) or "vehicle" (type, for player's team). Returns null or a reason. */
     buyGrade(sim, player, what, type = -1) {

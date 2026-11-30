@@ -6956,7 +6956,7 @@ class UpKit {
         const c = Math.cos(yaw), s = Math.sin(yaw);
         let lo = Infinity, hi = -Infinity, part = 0;
         for (const [i, j] of [[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-            const h = this.deck(x + i * hx * c - j * hz * s, z + i * hx * s + j * hz * c, o.from);
+            const h = this.deck(x + i * hx * c - j * hz * s, z + i * hx * s + j * hz * c, o.top);
             if (!h)
                 return this.skip(what, "no deck under it");
             if (this.noGo(h))
@@ -7009,7 +7009,7 @@ class UpKit {
     }
     /** A sensor mast on the deck at (x, z): a foot, a pole, a boxed sensor head with a lit eye looking forward and a yard. */
     mast(x, z, h, o = {}) {
-        const hit = this.deck(x, z, o.from);
+        const hit = this.deck(x, z, o.top);
         if (!hit || this.noGo(hit))
             return this.skip(`mast ${x},${z}`, "no deck under it");
         const b = this.b, s = this.s, y = hit.p[1] - 0.02, part = o.part ?? hit.part;
@@ -7238,7 +7238,7 @@ class UpKit {
     }
     /** A pennant pole on the deck at (x, z): a thin pole and a team-lit pennant streaming aft. */
     pennant(x, z, h, o = {}) {
-        const hit = this.deck(x, z, o.from);
+        const hit = this.deck(x, z, o.top);
         if (!hit || this.noGo(hit))
             return this.skip(`pennant ${x},${z}`, "no deck under it");
         const b = this.b, s = this.s, y = hit.p[1] - 0.02, part = o.part ?? hit.part, L = o.len ?? 0.95 * s, fh = o.fh ?? 0.4 * s;
@@ -7312,44 +7312,51 @@ function upClear(mesh, T) {
     return moved;
 }
 /**
- * Shared by the hover tanks: the glacis plate (grade 2) and the row of reactive bricks ahead of it (4); the flank
- * plates, laid on the old skirt plates at grade 2 and riding on the new, deeper skirts from grade 3; bricks on the
- * front skirts (4); the lit trim and the rank chevron on the middle skirt (5). K: gx, gw, gz the glacis plate's centre
- * x, length and width, gy a height above the glacis and under the gun; ex, ew the brick row; sx0, sx1, sT, sB the
- * skirts; px the two flank plates' x at grade 2, py, pw, ph their height and size; fn the upper flank's inward normal
- * (y, z), fc its centre (y, z), fa / ff the x of the strip aft and of the brick forward of the team stripe.
+ * Shared by the hover vehicles with skirt plates: the flank plates, laid on the old skirt plates at grade 2 and riding on
+ * the new, deeper skirts from grade 3; reactive bricks on the front skirts (4); the lit trim and the rank chevron on the
+ * middle skirt (5). K: sx0, sx1, sT, sB the skirts; px the two flank plates' x at grade 2, py, pw, ph their height and size.
  */
-function upTankHull(U, g, K) {
+function upFlanks(U, g, K) {
     const SK = (m, k) => U.P[`skirt${m > 0 ? "R" : "L"}${k}`];
-    const gl = U.plate([K.gx, K.gy, 0], [0, -1, 0], K.gw, K.gz, { name: "glacis", from: 0, cover: 0.08 * U.s });
-    U.rivets(gl, [[0.1, 0.06], [0.9, 0.06], [0.1, 0.94], [0.9, 0.94], [0.5, 0.06], [0.5, 0.94]]);
     if (g >= 3)
         U.mir((m) => U.skirt(m, K.sx0, K.sx1, K.sT, K.sB, 3, { name: "skirt" }));
     U.mir((m) => {
-        const f = U.plate([K.fa, K.fc[0], m * K.fc[1]], [0, -K.fn[0], -K.fn[1] * m], K.fw ?? 0.95, K.fh ?? 0.26, { name: "flank" + m, col: UP_PLATE2 });
-        U.rivets(f, [[0.08, 0.5], [0.92, 0.5]]);
         for (const k of [0, 2]) {
             const p = g >= 3 ? U.blocks(SK(m, k), 1, 1, 0.06, 0.94, 0.5, 0.94, 0.05 * U.s, UP_PLATE)[0] : U.plate([K.px[k / 2], K.py, m * 4], [0, 0, -m], K.pw, K.ph);
             U.rivets(p, [[0.06, 0.2], [0.94, 0.2], [0.06, 0.8], [0.94, 0.8]]);
             U.P[`side${m}${k}`] = p;
         }
+        if (g >= 4)
+            U.blocks(SK(m, 2), 2, 1, 0.06, 0.94, 0.06, 0.46);
+        if (g >= 5) {
+            for (const k of [0, 2])
+                U.trim(U.P[`side${m}${k}`], 2, 0.05 * U.s);
+            U.chevron(null, null, 0, 2, { on: U.square(SK(m, 1), 1.25) });
+        }
     });
+}
+/**
+ * Shared by the hover tanks: the glacis plate (grade 2) and the row of reactive bricks ahead of it (4), a strip on the
+ * upper flank aft of the team stripe (2) and a brick forward of it (4), then upFlanks. K: gx, gw, gz the glacis plate's
+ * centre x, length and width, gy a height above the glacis and under the gun; ex, ew the brick row; fn the upper
+ * flank's inward normal (y, z), fc its centre (y, z), fa / ff the x of the strip and of the brick; and upFlanks' values.
+ */
+function upTankHull(U, g, K) {
+    const gl = U.plate([K.gx, K.gy, 0], [0, -1, 0], K.gw, K.gz, { name: "glacis", from: 0, cover: 0.08 * U.s });
+    U.rivets(gl, [[0.1, 0.06], [0.9, 0.06], [0.1, 0.94], [0.9, 0.94], [0.5, 0.06], [0.5, 0.94]]);
+    U.mir((m) => {
+        const f = U.plate([K.fa, K.fc[0], m * K.fc[1]], [0, -K.fn[0], -K.fn[1] * m], K.fw ?? 0.95, K.fh ?? 0.26, { name: "flank" + m, col: UP_PLATE2 });
+        U.rivets(f, [[0.08, 0.5], [0.92, 0.5]]);
+    });
+    upFlanks(U, g, K);
     if (g >= 4) {
         U.era([K.ex, K.gy, 0], [0, -1, 0], K.ew, K.gz, 1, K.en ?? 5, { from: 0, cover: 0.08 * U.s, tol: 0.1 * U.s });
-        U.mir((m) => {
-            U.era([K.ff, K.fc[0], m * K.fc[1]], [0, -K.fn[0], -K.fn[1] * m], 0.4, K.fh ?? 0.26, 1, 1);
-            U.blocks(SK(m, 2), 2, 1, 0.06, 0.94, 0.06, 0.46);
-        });
+        U.mir((m) => U.era([K.ff, K.fc[0], m * K.fc[1]], [0, -K.fn[0], -K.fn[1] * m], 0.4, K.fh ?? 0.26, 1, 1));
     }
     if (g >= 5) {
         U.trim(gl, 3);
         U.trim(gl, 1);
-        U.mir((m) => {
-            U.trim(U.P["flank" + m], 2, 0.05 * U.s);
-            for (const k of [0, 2])
-                U.trim(U.P[`side${m}${k}`], 2, 0.05 * U.s);
-            U.chevron(null, null, 0, 2, { on: U.square(SK(m, 1), 1.25) });
-        });
+        U.mir((m) => U.trim(U.P["flank" + m], 2, 0.05 * U.s));
     }
 }
 /** Lancer (light hover tank). */
@@ -7412,8 +7419,8 @@ function upHammer(U, g) {
 function upFlak(U, g) {
     upMediumHull(U, g);
     U.mir((m) => U.plate([0.5, 2.36, m * 3], [0, 0, -m], 0.8, 0.32, { name: "cab" + m, cover: 0.08 }));
-    U.plate([-3, 2.05, 0], [1, 0, 0], 1.4, 0.8, { name: "cabrear", cover: 0.08 });
-    U.patch([1.9, 1.7, 0.9], [0, -1, 0], 0.5, 0.4, -0.25, { from: 0 });
+    U.plate([-3, 2.0, 0], [1, 0, 0], 1.4, 0.7, { name: "cabrear", cover: 0.08 });
+    U.patch([1.7, 1.7, 0.25], [0, -1, 0], 0.5, 0.4, -0.25, { from: 0 });
     U.patch([-2.6, 1.3, -3], [0, 0, 1], 0.6, 0.3, 0.1);
     if (g < 3)
         return;
@@ -7442,7 +7449,7 @@ function upSalvo(U, g) {
         U.plate([0.2, 2.75, m * 3], [0, 0, -m], 2.3, 0.56, { name: "pod" + m, cover: 0.08 });
         U.rivets(U.P["pod" + m], [[0.04, 0.15], [0.96, 0.15], [0.04, 0.85], [0.96, 0.85], [0.5, 0.15], [0.5, 0.85]]);
     });
-    U.patch([1.9, 1.7, 0.9], [0, -1, 0], 0.5, 0.4, -0.25, { from: 0 });
+    U.patch([1.7, 1.7, 0.25], [0, -1, 0], 0.5, 0.4, -0.25, { from: 0 });
     U.patch([-2.6, 1.2, -3], [0, 0, 1], 0.6, 0.3, 0.1);
     if (g < 3)
         return;
@@ -7452,7 +7459,7 @@ function upSalvo(U, g) {
     if (g < 4)
         return;
     U.mir((m) => {
-        U.era([1.2, 2.12, m * 0.42], [-0.85, -0.52, 0], 0.45, 0.4, 1, 1);
+        U.era([1.2, 2.12, m * 0.4], [-0.85, -0.52, 0], 0.4, 0.4, 1, 1, { tol: 0.3, cover: 0.1 });
         U.blocks(U.P["pod" + m], 3, 1, m > 0 ? 0.03 : 0.42, m > 0 ? 0.58 : 0.97, 0.12, 0.88);
         U.smoke([-0.75, 1.95, m * 3], [0, 0, -m], 3);
     });
@@ -7461,7 +7468,7 @@ function upSalvo(U, g) {
         return;
     U.mir((m) => U.trim(U.P["pod" + m], 2, 0.05));
     U.shield(1.5, 2.3, 0, 0.26, 0.42, 2);
-    U.pennant(-1.0, 0, 1.3);
+    U.pennant(-0.95, 0.45, 1.5);
 }
 /** Bastion (heavy hover tank): the flank plates go on the bolted side armour, the skirts hang under them. */
 function upBastion(U, g) {
@@ -7507,8 +7514,271 @@ function upBastion(U, g) {
     U.shield(2.0, 2.37, 0, 0.45, 0.8, 2);
     U.pennant(-1.7, 0, 1.6);
 }
+/** Dart (scout): no turret; the kit goes on the hull, the nacelles and the tail fins. */
+function upDart(U, g) {
+    const SK = (m, k) => U.P[`skirt${m > 0 ? "R" : "L"}${k}`];
+    const dk = U.plate([-1.62, 1.3, 0], [0, -1, 0], 1.1, 0.8, { name: "deck", from: 0, cover: 0.08 });
+    U.rivets(dk, [[0.08, 0.1], [0.92, 0.1], [0.08, 0.9], [0.92, 0.9]]);
+    U.mir((m) => {
+        U.plate([-1.0, 0.92, m * 1.615], [0, -0.845, -0.535 * m], 2.0, 0.16, { name: "pod" + m, cover: 0.06 });
+        const n = U.plate([1.35, 0.62, m * 3], [0, 0, -m], 0.8, 0.26, { name: "nose" + m, col: UP_PLATE2, cover: 0.1 });
+        U.rivets(n, [[0.1, 0.5], [0.9, 0.5]]);
+    });
+    U.patch([2.1, 1.0, 0], [0, -1, 0], 0.3, 0.22, 0.3, { from: 0 });
+    if (g < 3)
+        return;
+    U.mir((m) => U.skirt(m, -2.3, 0.1, 0.5, 0.2, 2, { name: "skirt" }));
+    U.mast(-2.15, -0.3, 0.9);
+    U.crate(-1.5, 0.12, 0.26, 0.11, 0.2, 0.15);
+    if (g < 4)
+        return;
+    U.mir((m) => {
+        U.blocks(U.P["nose" + m], 2, 1, 0.04, 0.96, 0.08, 0.92, 0.08);
+        U.blocks(U.P["pod" + m], 3, 1, m > 0 ? 0.5 : 0.02, m > 0 ? 0.98 : 0.5, 0.08, 0.92, 0.07);
+        U.blocks(SK(m, 1), 2, 1, 0.06, 0.94, 0.12, 0.8, 0.07);
+        U.smoke([-1.25, 1.4, m * 0.36], [0, -1, 0], 2, { from: 0, fwd: [0.4, 0, m], sides: 4, size: 0.9 });
+    });
+    U.cage([-5, 0.62, 0], [1, 0, 0], 1.5, 0.42, 3);
+    if (g < 5)
+        return;
+    U.trim(dk, 3, 0.05);
+    U.trim(dk, 1, 0.05);
+    U.mir((m) => {
+        U.trim(U.P["pod" + m], 2, 0.04, 0.03, 0.97, 0.8);
+        U.trim(SK(m, 0), 0, 0.05);
+        U.chevron([-2.22, 1.24, m * 3], [0, 0, -m], 0.3, 2);
+        U.shield(2.22, 0.95, m * 0.36, 0.17, 0.2, 0);
+    });
+    U.pennant(-2.3, 0.3, 0.9);
+}
+/** Carrier (hover APC). */
+function upCarrier(U, g) {
+    upFlanks(U, g, { sx0: -3.6, sx1: 3.3, sT: 1.2, sB: 0.2, px: [-2.6, 2.3], py: 0.63, pw: 1.4, ph: 0.5 });
+    U.mir((m) => {
+        const bow = U.plate([5, 1.12, m * 0.66], [-1, 0, 0], 0.86, 0.6, { name: "bow" + m, tol: 0.25 });
+        U.rivets(bow, [[0.1, 0.12], [0.9, 0.12], [0.1, 0.88], [0.9, 0.88]]);
+        [-1.85, 1.25].forEach((x, k) => U.plate([x, 2.02, m * 1.43], [0, -0.5, -0.866 * m], k ? 2.2 : 1.9, 0.36, { name: `top${m}${k}`, cover: 0.09, col: UP_PLATE2 }));
+    });
+    U.patch([2.0, 2.6, -0.6], [0, -1, 0], 0.5, 0.4, 0.2, { from: 0 });
+    if (g < 3)
+        return;
+    U.mast(-3.7, 1.05, 1.7);
+    U.crate(-1.2, 0.72, 0.42, 0.2, 0.3, 0.08);
+    U.jerry(-0.4, 0.95, 2, 0);
+    U.reel(-1.85, -1.0, 0.28, 0.18, "z");
+    if (g < 4)
+        return;
+    U.mir((m) => {
+        U.blocks(U.P["bow" + m], 2, 2, 0.04, 0.96, 0.06, 0.94);
+        U.blocks(U.P[`top${m}1`], 4, 1, 0.5, 0.98, 0.1, 0.9, 0.09);
+        U.smoke([0.8, 2.62, m * 3], [0, 0, -m], 3, { size: 0.8 });
+    });
+    U.cage([-6, 1.3, 0], [1, 0, 0], 2.5, 1.3, 5);
+    if (g < 5)
+        return;
+    U.mir((m) => {
+        U.trim(U.P["bow" + m], 2, 0.05);
+        for (const k of [0, 1])
+            U.trim(U.P[`top${m}${k}`], 2, 0.05);
+    });
+    U.shield(1.32, 2.6, 0, 0.22, 0.36, 1);
+    U.pennant(-3.7, -1.05, 1.5);
+}
+/** Wasp (attack aircraft): cheek and tail armour, fairings on the rocket pods, slat panels along the tail boom. */
+function upWasp(U, g) {
+    const sp = U.plate([0.6, 1.6, 0], [0, -1, 0], 1.0, 0.36, { name: "spine", from: 0, cover: 0.06 });
+    U.mir((m) => {
+        const c = U.plate([2.2, 0.39, m * 3], [0, 0, -m], 1.0, 0.27, { name: "cheek" + m, tol: 0.08, cover: 0.08 });
+        U.rivets(c, [[0.08, 0.15], [0.92, 0.15], [0.08, 0.85], [0.92, 0.85]]);
+        U.plate([-2.0, 0.55, m * 3], [0, 0, -m], 1.0, 0.24, { name: "aft" + m, col: UP_PLATE2, tol: 0.08 });
+    });
+    U.patch([-0.4, 1.0, 1.5], [0, -1, 0], 0.4, 0.5, 0.2, { cover: 0.08 });
+    if (g < 3)
+        return;
+    U.mir((m) => U.spaced([1.1, 0.45, m * 6], [0, 0, -m], 0.8, 0.42, { name: "pod" + m, so: 0.03, th: 0.05, legs: [[-0.6, 0], [0.6, 0]] }));
+    U.mast(-4.4, 0, 0.8);
+    U.crate(-0.4, 1.3, 0.26, 0.11, 0.2, 0);
+    U.jerry(-0.5, -1.3, 2, 0);
+    if (g < 4)
+        return;
+    U.mir((m) => {
+        U.blocks(U.P["cheek" + m], 3, 1, 0.03, 0.97, 0.08, 0.92, 0.07);
+        U.blocks(U.P["pod" + m], 2, 1, 0.05, 0.95, 0.12, 0.88, 0.06);
+        U.smoke([-3.5, 0.72, m * 3], [0, 0, -m], 2, { fwd: [-1, 0, 0], sides: 4, size: 0.9 });
+        U.cage([-4.7, 0.72, m * 3], [0, 0, -m], 1.4, 0.4, 3, { so: 0.14, legs: [[-0.8, 0], [0.8, 0]] });
+    });
+    if (g < 5)
+        return;
+    U.trim(sp, 3, 0.05);
+    U.trim(sp, 1, 0.05);
+    U.mir((m) => {
+        U.trim(U.P["cheek" + m], 2, 0.045);
+        U.trim(U.P["aft" + m], 2, 0.045);
+        U.trim(U.P["pod" + m], 2, 0.045);
+        U.chevron([-6.1, 1.36, m * 3], [0, 0, -m], 0.3, 2);
+    });
+    U.shield(3.62, 0.0, 0, 0.2, 0.28, 1);
+    U.pennant(-6.05, 0, 0.55, { len: 0.7, fh: 0.3 });
+}
+/** Mule (dropship): belly and roof armour, fairings on the lift engines, a slat cage over the ramp. */
+function upMule(U, g) {
+    const roof = U.plate([1.75, 2.3, 0], [0, -1, 0], 1.1, 1.4, { name: "roof", from: 0, cover: 0.08, tol: 0.1 });
+    U.rivets(roof, [[0.06, 0.08], [0.94, 0.08], [0.06, 0.92], [0.94, 0.92], [0.5, 0.08], [0.5, 0.92]]);
+    U.mir((m) => {
+        const a = U.plate([-2.6, 0.55, m * 3], [0, 0, -m], 1.0, 0.5, { name: "aft" + m, cover: 0.1, tol: 0.1 });
+        const f = U.plate([1.8, 0.5, m * 3], [0, 0, -m], 1.1, 0.56, { name: "fore" + m, cover: 0.08, tol: 0.1 });
+        for (const p of [a, f])
+            U.rivets(p, [[0.07, 0.12], [0.93, 0.12], [0.07, 0.88], [0.93, 0.88]]);
+        U.plate([1.6, 1.65, m * 1.05], [0, -0.707, -0.707 * m], 1.2, 0.26, { name: "brow" + m, col: UP_PLATE2, cover: 0.08, tol: 0.1, from: 0.5 });
+    });
+    U.patch([-2.6, 2.4, -0.5], [0, -1, 0], 0.5, 0.4, 0.2, { from: 0, cover: 0.1 });
+    if (g < 3)
+        return;
+    U.mir((m) => U.spaced([3, 1.72, m * 3.4], [-1, 0, 0], 0.62, 0.5, { name: "pod" + m, so: 0.04, legs: [[0, -0.7], [0, 0.7]], reach: 0.3 }));
+    U.mast(-2.9, 0.55, 1.1);
+    U.crate(0.7, -0.4, 0.3, 0.15, 0.24, 0.1, OLIVE, { top: 2.6 });
+    U.jerry(0.6, 0.4, 2, Math.PI / 2, { top: 2.6 });
+    if (g < 4)
+        return;
+    U.mir((m) => {
+        U.blocks(U.P["fore" + m], 3, 2, 0.03, 0.97, 0.05, 0.95, 0.09);
+        U.smoke([-3.5, 1.5, m * 3], [0, 0, -m], 3, { fwd: [-1, 0, 0], size: 0.9 });
+    });
+    U.blocks(roof, 1, 4, 0.6, 0.98, 0.04, 0.96, 0.09);
+    U.cage([-7, 1.2, 0], [1, 0, 0], 1.5, 1.1, 4);
+    if (g < 5)
+        return;
+    U.trim(roof, 0, 0.05);
+    U.trim(roof, 2, 0.05);
+    U.mir((m) => {
+        U.trim(U.P["aft" + m], 2, 0.05);
+        U.trim(U.P["brow" + m], 2, 0.05);
+        U.trim(U.P["pod" + m], 2, 0.05);
+        U.chevron(null, null, 0, 2, { on: U.square(U.P["aft" + m], 0.9) });
+    });
+    U.shield(3.95, 0.2, 0, 0.2, 0.26, 0);
+    U.pennant(-4.0, 0.6, 0.7);
+}
+/** Gunship: cheek and tail armour, plates on the weapon pods, fairings on the wing roots (the tilting engines are left alone). */
+function upGunship(U, g) {
+    U.mir((m) => {
+        const c = U.plate([2.2, 0.6, m * 3], [0, 0, -m], 1.2, 0.44, { name: "cheek" + m, cover: 0.12, tol: 0.1 });
+        U.rivets(c, [[0.07, 0.14], [0.93, 0.14], [0.07, 0.86], [0.93, 0.86]]);
+        U.plate([-4.0, 1.45, m * 3], [0, 0, -m], 0.8, 0.5, { name: "aft" + m, cover: 0.08, tol: 0.12 });
+        U.plate([-0.5, 2.8, m * 1.0], [0, -1, 0], 1.5, 0.34, { name: "pod" + m, from: 0, col: UP_PLATE2, cover: 0.08, tol: 0.12 });
+    });
+    U.patch([-0.3, 0.42, 3], [0, 0, -1], 0.5, 0.2, 0.1, { cover: 0.1, tol: 0.15 });
+    if (g < 3)
+        return;
+    U.mir((m) => U.plate([-1.8, 2.0, m * 1.42], [0, -1, 0], 1.3, 0.28, { name: "root" + m, from: 0, th: 0.1 * U.s, cover: 0.08, tol: 0.12 }));
+    U.mast(-3.8, 0, 1.0);
+    U.crate(-2.5, 0, 0.3, 0.13, 0.24, 0, OLIVE, { tol: 0.2 });
+    if (g < 4)
+        return;
+    U.mir((m) => {
+        U.blocks(U.P["cheek" + m], 3, 1, 0.03, 0.97, 0.08, 0.92, 0.09);
+        U.blocks(U.P["pod" + m], 3, 1, m > 0 ? 0.03 : 0.5, m > 0 ? 0.5 : 0.97, 0.1, 0.9, 0.08);
+        U.smoke([-4.2, 1.9, m * 3], [0, 0, -m], 3, { fwd: [-1, 0, 0], size: 0.9 });
+        U.cage([-5.5, 1.62, m * 3], [0, 0, -m], 1.0, 0.5, 3, { so: 0.16, legs: [[-0.8, 0], [0.8, 0]] });
+    });
+    if (g < 5)
+        return;
+    U.mir((m) => {
+        U.trim(U.P["cheek" + m], 2, 0.05);
+        U.trim(U.P["pod" + m], m > 0 ? 3 : 1, 0.05);
+        U.trim(U.P["root" + m], m > 0 ? 3 : 1, 0.05);
+        U.chevron(null, null, 0, 2, { on: U.square(U.P["aft" + m], 0.95) });
+        U.shield(4.15, 0.25, m * 0.35, 0.17, 0.17, 0);
+    });
+    U.pennant(-3.9, 0, 0.9);
+}
+/** Mech: the kit is on the hull (torso, shoulders, missile pods, arms); the legs are a kind of their own and stay bare. */
+function upMech(U, g) {
+    const chest = U.plate([5, 8.3, 0], [-1, 0, 0], 1.5, 0.3, { name: "chest", cover: 0.1, tol: 0.2 });
+    const pelvis = U.plate([5, 6.35, 0], [-1, 0, 0], 0.9, 0.7, { name: "pelvis", cover: 0.1, tol: 0.2, col: UP_PLATE2 });
+    U.rivets(pelvis, [[0.12, 0.1], [0.88, 0.1], [0.12, 0.9], [0.88, 0.9]], 0.06);
+    U.mir((m) => {
+        const p = U.plate([0, 10.25, m * 6], [0, 0, -m], 1.6, 0.7, { name: "pod" + m, cover: 0.14, tol: 0.2 });
+        U.rivets(p, [[0.06, 0.1], [0.94, 0.1], [0.06, 0.9], [0.94, 0.9]], 0.06);
+        U.plate([0, 9.2, m * 6], [0, 0, -m], 1.0, 0.5, { name: "shoulder" + m, cover: 0.2, tol: 0.25, col: UP_PLATE2 });
+    });
+    U.patch([-0.3, 10.5, -0.6], [0, -1, 0], 0.7, 0.5, 0.2, { from: 0 });
+    if (g < 3)
+        return;
+    U.mir((m) => U.spaced([0.4, 7.55, m * 6], [0, 0, -m], 1.8, 0.8, { name: "arm" + m, so: 0.06 }));
+    U.mast(-0.8, 0.85, 1.6, { top: 10.6 });
+    U.crate(-0.5, -0.6, 0.42, 0.2, 0.32, 0.1, OLIVE, { top: 10.6 });
+    U.jerry(-0.75, 0.2, 2, Math.PI / 2, { top: 10.6 });
+    if (g < 4)
+        return;
+    U.blocks(chest, 3, 1, 0.03, 0.97, 0.06, 0.94, 0.12);
+    U.mir((m) => {
+        U.blocks(U.P["pod" + m], 2, 2, m > 0 ? 0.03 : 0.47, m > 0 ? 0.53 : 0.97, 0.06, 0.94, 0.12);
+        U.blocks(U.P["arm" + m], 3, 1, 0.04, 0.96, 0.5, 0.94, 0.12);
+        U.smoke([0.45, 10.6, m * 0.95], [0, -1, 0], 3, { from: 0, fwd: [1, 0, m * 0.5], size: 0.75 });
+    });
+    U.cage([-6, 8.6, 0], [1, 0, 0], 1.8, 1.4, 5, { bar: 0.05 });
+    if (g < 5)
+        return;
+    U.trim(chest, 2, 0.06);
+    U.trim(pelvis, 2, 0.07);
+    U.mir((m) => {
+        U.trim(U.P["pod" + m], 2, 0.07);
+        U.trim(U.P["shoulder" + m], 2, 0.07);
+        U.trim(U.P["arm" + m], 0, 0.07);
+        U.chevron(null, null, 0, 3, { on: U.sub(U.P["pod" + m], m > 0 ? 0.56 : 0.06, m > 0 ? 0.94 : 0.44, 0.06, 0.94) });
+        U.shield(2.2, 7.42, m * 2.6, 0.5, 0.52, 0);
+    });
+    U.pennant(-0.8, -2.4, 1.6, { top: 11.6 });
+}
+/** Strider (siege walker): the kit is on the hull and the turret; the legs are a kind of their own and stay bare. */
+function upStrider(U, g) {
+    const SK = (m, k) => U.P[`skirt${m > 0 ? "R" : "L"}${k}`];
+    const bow = U.plate([12, 12.25, 0], [-1, 0, 0], 4.0, 0.5, { name: "bow", cover: 0.15, tol: 0.2 });
+    U.rivets(bow, [[0.03, 0.15], [0.97, 0.15], [0.03, 0.85], [0.97, 0.85], [0.35, 0.15], [0.65, 0.15], [0.35, 0.85], [0.65, 0.85]], 0.08);
+    U.mir((m) => {
+        for (const k of [0, 1]) {
+            const p = U.plate([k ? 1.45 : -1.45, 11.25, m * 9], [0, 0, -m], 2.6, 1.9, { name: `side${m}${k}`, cover: 0.15, tol: 0.2, col: k ? UP_PLATE : UP_PLATE2 });
+            U.rivets(p, [[0.05, 0.06], [0.95, 0.06], [0.05, 0.94], [0.95, 0.94], [0.5, 0.06], [0.5, 0.94]], 0.08);
+        }
+        U.spaced([0.4, 14.6, m * 9], [0, 0, -m], 2.6, 0.9, { name: "cheek" + m, so: 0.1, reach: 1.2 });
+    });
+    U.patch([-1.5, 14.2, 2.0], [0, -1, 0], 1.2, 0.9, 0.2, { from: 0 });
+    U.patch([-12, 12.6, 1.6], [1, 0, 0], 1.3, 0.7, -0.1);
+    if (g < 3)
+        return;
+    U.mir((m) => U.skirt(m, -2.9, 2.9, 10.2, 9.0, 3, { name: "skirt", cut: 0.2 }));
+    U.mast(-3.4, -1.8, 3.0);
+    U.crate(-4.3, -0.5, 0.9, 0.42, 0.7, 0.1);
+    U.jerry(-4.4, 0.8, 3, Math.PI / 2);
+    U.reel(-3.5, 1.2, 0.6, 0.4, "x");
+    if (g < 4)
+        return;
+    U.blocks(bow, 6, 1, 0.02, 0.98, 0.08, 0.92, 0.22);
+    U.mir((m) => {
+        U.blocks(U.P[`side${m}1`], 3, 2, 0.04, 0.96, 0.05, 0.95, 0.22);
+        U.blocks(U.P["cheek" + m], 3, 1, m > 0 ? 0.03 : 0.4, m > 0 ? 0.6 : 0.97, 0.1, 0.9, 0.2);
+        U.smoke([-1.3, 14.75, m * 9], [0, 0, -m], 3, { size: 0.8 });
+    });
+    U.cage([-12, 11.4, 0], [1, 0, 0], 4.6, 2.4, 6, { mid: true });
+    if (g < 5)
+        return;
+    U.trim(bow, 2, 0.1);
+    U.mir((m) => {
+        for (const k of [0, 1])
+            U.trim(U.P[`side${m}${k}`], 2, 0.12);
+        U.trim(U.P["cheek" + m], 2, 0.1);
+        for (let k = 0; k < 3; k++)
+            U.trim(SK(m, k), 0, 0.1);
+        U.chevron(null, null, 0, 3, { on: U.square(U.P[`side${m}0`], 0.8) });
+    });
+    U.shield(3.3, 14.72, 0, 0.95, 1.45, 2, { th: 0.12 });
+    U.pennant(-2.2, 0, 2.6);
+}
 const UP_KITS = {
     light: [1.0, upLancer], heavy: [1.3, upBastion], artillery: [1.1, upHammer], flak: [1.1, upFlak], rockettank: [1.1, upSalvo],
+    scout: [0.85, upDart], carrier: [1.1, upCarrier], air: [0.85, upWasp], dropship: [1.0, upMule], gunship: [1.0, upGunship],
+    mech: [1.8, upMech], siege: [2.6, upStrider],
 };
 const upBase = new Map(), upCache = new Map();
 /**

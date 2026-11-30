@@ -47,6 +47,7 @@ const fort1_ts_1 = require("./fort1.js"); // ruling 133
 const c6_ts_5 = require("./c6.js");
 const c6_ts_6 = require("./c6.js");
 const fkit_reinf_1 = require("../../sim/src/fkit.js");
+const talk_1 = require("./talk.js");
 const calls_ts_1 = require("../../sim/src/calls.js");
 const b2_prod_ts_1 = require("./b2-prod.js");
 const c4_ts_1 = require("./c4.js");
@@ -956,6 +957,10 @@ function onWorkerMsg(ev) {
             break;
         case "flDropRes":
             flDropResult(m.reason);
+            break;
+        case "flTalk": // designer 29 Nov: a player's taunt (my own is already in the feed)
+            if (m.from !== pilotId)
+                notify(`${(playerName(m.from) || "PILOT").toUpperCase()} → ${m.to === pilotId ? "YOU" : (botNameOf(m.to) ?? (playerName(m.to) || "PILOT")).toUpperCase()}: “${esc(m.text)}”`, "talk");
             break;
         case "flBuyRes": { // designer 29 Nov: a grade bought (or why not)
             const R = { credits: "not enough credits", maxGrade: "already Grade 5", notAtCore: "go to your Command Core to upgrade", noPilot: "no pilot", badType: "not a vehicle" };
@@ -3490,6 +3495,8 @@ window.addEventListener("blur", () => { keys.clear(); lmb = rmb = false; spaceDo
 const crouchHeld = () => keys.has("KeyC") || (scoped && kit === 1 && onFoot() && flScopeKind() === "thermal"); // ruling 112: the raised thermal scope crouches the pilot
 /** First-person key presses (not repeats). */
 function fpKey(code) {
+    if (isFrontline() && tauntKey(code))
+        return; // designer 29 Nov: taunts
     const digit = code.startsWith("Digit") ? Number(code.slice(5)) : 0;
     // C7b item 6: with the heavy weapon pod armed the number keys choose its weapon
     if (armedCall && digit > 0 && podChoices().length > 1 && digit <= podChoices().length) {
@@ -11734,8 +11741,82 @@ function callImpactFx(kind, e, y) {
     // barrage (shells follow as CALL_EFFECT), line calls (the pass is a CALL_EFFECT): nothing at the beacon itself
 }
 /** CALL_EFFECT (29): barrage shells, the line calls' aircraft pass, mines going off, lasting effects starting / ending, pod pickups. */
+/** Designer 29 Nov: trash talk and taunts. */
+let tauntTarget = null, tauntOpenUntil = 0, tauntSeed = 0;
+const flLastKiller = new Map(); // bot name -> it was last killed by me (revenge lines)
+function botNameOf(pid) { const q = flBotsNow.find((r) => r[0] === pid); return q ? q[1] : null; }
+function sayLine(name, what, delayMs = 0) {
+    const line = (0, talk_1.botLine)(name, what, tauntSeed++ * 7 + name.length);
+    if (!line)
+        return;
+    const P = talk_1.PERSONAS[name];
+    setTimeout(() => { notify(`${name.toUpperCase()}${P ? ` · ${P.title}` : ""}: “${line}”`, "talk"); snd.ui("click"); }, delayMs);
+}
+function flPilotKill(e) {
+    const shooter = e.a, victim = e.b, sn = botNameOf(shooter), vn = botNameOf(victim);
+    if (victim === pilotId && sn) {
+        sayLine(sn, flLastKiller.get(sn) ? "revenge" : "kill", 600);
+        flLastKiller.delete(sn);
+    }
+    else if (shooter === pilotId && victim !== pilotId) {
+        const name = vn ?? (playerName(victim) || "pilot");
+        if (vn) {
+            flLastKiller.set(vn, true);
+            sayLine(vn, "died", 900);
+        }
+        tauntTarget = { pid: victim, name, bot: !!vn };
+        tauntOpenUntil = 0;
+        tauntHint(`<span class="tk">.</span> taunt ${esc(name)}`);
+    }
+}
+function tauntHint(text) {
+    let el = $("tauntBox");
+    if (!el) {
+        el = document.createElement("div");
+        el.id = "tauntBox";
+        document.body.appendChild(el);
+    }
+    el.innerHTML = text;
+    el.style.display = "block";
+    clearTimeout(tauntHint.t);
+    tauntHint.t = setTimeout(() => { el.style.display = "none"; tauntOpenUntil = 0; }, 8000);
+}
+/** . (Period): open the taunt list (after a kill); 1-5 picks while it is open. Returns true when the key was taken. */
+const TAUNT_KEY = "Period";
+function tauntKey(code) {
+    const now = performance.now();
+    if (code === TAUNT_KEY && tauntTarget) {
+        tauntOpenUntil = now + 6000;
+        tauntHint(`<b>TAUNT ${esc(tauntTarget.name)}</b><br>${talk_1.TAUNTS.map((t, i) => `<span class="tk">${i + 1}</span> ${esc(t)}`).join("<br>")}`);
+        return true;
+    }
+    const digit = code.startsWith("Digit") ? Number(code.slice(5)) : 0;
+    if (tauntOpenUntil > now && digit >= 1 && digit <= talk_1.TAUNTS.length && tauntTarget) {
+        const t = talk_1.TAUNTS[digit - 1], tgt = tauntTarget;
+        tauntOpenUntil = 0;
+        $("tauntBox").style.display = "none";
+        notify(`YOU → ${tgt.name.toUpperCase()}: “${t}”`, "talk");
+        send({ t: "flTaunt", to: tgt.pid, text: t }); // (co-op: other players see it)
+        if (tgt.bot)
+            sayLine(tgt.name, "reply", 1400);
+        tauntTarget = null;
+        return true;
+    }
+    return false;
+}
 function onCallEffect(e) {
     const sub = e.flags & 15, now = performance.now();
+    if (isFrontline() && sub === 14) { // designer 29 Nov: a pilot kill
+        flPilotKill(e);
+        return;
+    }
+    if (isFrontline() && sub === 13) { // a bounty claimed
+        if (e.a === pilotId)
+            notify(`BOUNTY CLAIMED · +₵${e.d} for ${botNameOf(e.b) ?? playerName(e.b)}`, "good");
+        else if (e.b === pilotId)
+            notify(`YOUR BOUNTY WAS CLAIMED by ${botNameOf(e.a) ?? playerName(e.a)} · ₵${e.d}`, "bad");
+        return;
+    }
     if (sub === 7 && isFrontline()) { // Frontline: the reinforcement Mule landed its troops
         if (e.team === 0)
             notify("REINFORCEMENTS LANDED · they hold this point for a minute", "good");
@@ -13672,6 +13753,8 @@ G.__ironfall = {
     terrainLod(on) { R.terrainLod = !!on; return R.terrainLod; },
     cullStats() { return { terrainLod: [...R.terrainLodN], terrainCulled: R.terrainCulled, terrainChunks: R.terrainChunks?.length ?? 0, ...bigStats }; },
     flEcon() { return flEconNow; },
+    flTestKill(name, died) { const q = flBotsNow.find((r) => r[1] === name); if (!q) return null; flPilotKill(died ? { a: q[0], b: pilotId } : { a: pilotId, b: q[0] }); return q[0]; }, // test aid: trash talk / taunts
+    feedNow() { return feedLog.slice(-6); },
     flTestGrant(pool, ids) { return progression_ui_ts_1.c7a.testGrant(pool, ids); }, // test aid: unlocks without tokens
     triBy(on) { if (on && !R.triBy) R.triBy = {}; return R.triBy ? { ...R.triBy } : null; }, // perf: triangles drawn per kind last frame
     flDropSlow(k) { flDropTimeK = k; return k; },

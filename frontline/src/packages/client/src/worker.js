@@ -247,6 +247,9 @@ function guestMsg(slot, m) {
             if (s.fkit)
                 s.fkit.laneOf.set(g.pilotId, Math.max(0, Math.min(3, m.lane)));
             break;
+        case "flTaunt": // designer 29 Nov: a guest's taunt, to every player
+            flTalkAll(s, g.pilotId, m.to, m.text);
+            break;
         case "flBuy": // designer 29 Nov: a grade bought at the Command Core (the guest's own credits)
             if (s.fkit) {
                 const why = flAtCore(s, g.pilotId) ? s.fkit.buyGrade(s, g.slot, m.what === "vehicle" ? "vehicle" : "loadout", s.d.typeIds.indexOf(String(m.type ?? ""))) : "notAtCore";
@@ -1020,6 +1023,10 @@ ctx.onmessage = (ev) => {
                 if (sim && sim.kit)
                     (0, pilotkit_ts_1.kitGiveUp)(sim, scen.pilotId);
                 break;
+            case "flTaunt": // designer 29 Nov: the host's taunt, to every player
+                if (sim)
+                    flTalkAll(sim, scen.pilotId, m.to, m.text);
+                break;
             case "flBuy": // designer 29 Nov: a grade bought at the Command Core
                 if (sim && sim.fkit) {
                     const why = flAtCore(sim, scen.pilotId) ? sim.fkit.buyGrade(sim, 0, m.what === "vehicle" ? "vehicle" : "loadout", sim.d.typeIds.indexOf(String(m.type ?? ""))) : "notAtCore";
@@ -1136,6 +1143,13 @@ function flWave(s) {
     const toS = (t) => Math.max(0, Math.ceil((t - s.tick) * dt));
     return { phase: L.phase(s), bleeding: F.bleeding, held, cores, toFast: toS(P.fastTicks), toPush: toS(P.pushTicks), toBleed: toS(P.bleedTicks), toSudden: toS(P.suddenTicks),
         next: Math.max(0, Math.ceil((L.lastWave[0] + L.waveTicksNow(s) - s.tick) * dt)), focus, left: req.length ? Math.ceil((Math.max(...req.map((r) => r.until)) - s.tick) * dt) : 0, prio: F.priority[0], lanes: L.counts(s, 0) };
+}
+/** Designer 29 Nov: a taunt from pilot `from` to pilot `to`, shown to every player (the host's page and each guest). */
+function flTalkAll(s, from, to, text) {
+    const m = { t: "flTalk", from, to, text: String(text).slice(0, 80) };
+    ctx.postMessage(m);
+    for (const g of guests.values())
+        ctx.postMessage({ t: "gout", slot: g.slot, m });
 }
 /** Frontline HUD state for player pilot pilotId: resupply pods, its vehicle's missile locks, team 0's pings, the wave
  *  state and the AI pilots (the host's own snapshot message carries it; guests get it as "flside"). */

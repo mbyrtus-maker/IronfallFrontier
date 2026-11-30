@@ -20,15 +20,25 @@ const pilotkit_ts_1 = require("./pilotkit.js");
 exports.BOT_PLAYER_MIN = 100;
 function isBotPlayer(player) { return player >= exports.BOT_PLAYER_MIN; }
 const ROSTER = [
-    { team: 0, player: 100, name: "Vance", lane: 0, kit: { roleKit: "recon", role: "sniper", gun: "marksman", laser: false, grenade: "sticky", armour: "light", calls: ["precision-strike", "sensor-sweep", "smoke-screen", "scout-drop"] } },
-    { team: 0, player: 101, name: "Okoro", lane: 1, kit: { roleKit: "demolition", role: "heavy", gun: "shotgun", laser: false, grenade: "he", armour: "heavy", calls: ["barrage", "shield-bubble", "hammer-drop", "minefield"] } },
-    { team: 0, player: 102, name: "Reyes", lane: 2, kit: { roleKit: "medic", role: "medic", gun: "carbine", laser: true, grenade: "area", armour: "medium", calls: ["repair-resupply", "smoke-screen", "sentry-gun", "flak-turret"] } },
-    { team: 1, player: 110, name: "Kade", lane: 0, kit: { roleKit: "assault", role: "assault", gun: "carbine", laser: false, grenade: "he", armour: "medium", calls: ["precision-strike", "strafing-run", "emp-burst", "tank-drop"] } },
-    { team: 1, player: 111, name: "Morrow", lane: 1, kit: { roleKit: "heavy", role: "heavy", gun: "shotgun", laser: false, grenade: "sticky", armour: "heavy", calls: ["bomb-run", "shield-bubble", "strider-drop", "reinforcements"] } },
-    { team: 1, player: 112, name: "Ishi", lane: 2, kit: { roleKit: "antimateriel", role: "sniper", gun: "marksman", laser: true, grenade: "seeker", armour: "light", calls: ["precision-strike", "recon-drone", "sentry-gun", "lancer-drop"] } },
-    { team: 1, player: 113, name: "Brask", lane: 1, kit: { roleKit: "combatmedic", role: "medic", gun: "carbine", laser: false, grenade: "area", armour: "medium", calls: ["repair-resupply", "minefield", "flak-drop", "salvo-drop"] } },
+    { team: 0, player: 100, name: "Vance", trait: "patient", lane: 0, kit: { roleKit: "recon", role: "sniper", gun: "marksman", laser: false, grenade: "sticky", armour: "light", calls: ["precision-strike", "sensor-sweep", "smoke-screen", "scout-drop"] } },
+    { team: 0, player: 101, name: "Okoro", trait: "stubborn", lane: 1, kit: { roleKit: "demolition", role: "heavy", gun: "shotgun", laser: false, grenade: "he", armour: "heavy", calls: ["barrage", "shield-bubble", "hammer-drop", "minefield"] } },
+    { team: 0, player: 102, name: "Reyes", trait: "protective", lane: 2, kit: { roleKit: "medic", role: "medic", gun: "carbine", laser: true, grenade: "area", armour: "medium", calls: ["repair-resupply", "smoke-screen", "sentry-gun", "flak-turret"] } },
+    { team: 1, player: 110, name: "Kade", trait: "aggressive", lane: 0, kit: { roleKit: "assault", role: "assault", gun: "carbine", laser: false, grenade: "he", armour: "medium", calls: ["precision-strike", "strafing-run", "emp-burst", "tank-drop"] } },
+    { team: 1, player: 111, name: "Morrow", trait: "brute", lane: 1, kit: { roleKit: "heavy", role: "heavy", gun: "shotgun", laser: false, grenade: "sticky", armour: "heavy", calls: ["bomb-run", "shield-bubble", "strider-drop", "reinforcements"] } },
+    { team: 1, player: 112, name: "Ishi", trait: "vengeful", lane: 2, kit: { roleKit: "antimateriel", role: "sniper", gun: "marksman", laser: true, grenade: "seeker", armour: "light", calls: ["precision-strike", "recon-drone", "sentry-gun", "lancer-drop"] } },
+    { team: 1, player: 113, name: "Brask", trait: "cautious", lane: 1, kit: { roleKit: "combatmedic", role: "medic", gun: "carbine", laser: false, grenade: "area", armour: "medium", calls: ["repair-resupply", "minefield", "flak-drop", "salvo-drop"] } },
 ];
 const THINK = 20; // ticks between decisions per bot (staggered)
+/**
+ * Designer 29 Nov: AI pilot traits. retreat: the health fraction it falls back at (0: never); grudge: after a player kills it,
+ * it moves to that player's lane for its next life; push: how far ahead of its lane's front it is happy to go (waypoints).
+ */
+const TRAITS = {
+    aggressive: { retreat: 0.15, grudge: false, push: 2 }, patient: { retreat: 0.4, grudge: false, push: 0 },
+    stubborn: { retreat: 0, grudge: false, push: 1 }, protective: { retreat: 0.3, grudge: false, push: 0 },
+    brute: { retreat: 0.2, grudge: true, push: 1 }, vengeful: { retreat: 0.3, grudge: true, push: 1 }, cautious: { retreat: 0.5, grudge: false, push: 0 },
+};
+exports.TRAITS = TRAITS;
 class FlBots {
     /** One record per AI pilot: roster entry, pilot id, current goal. */
     bots = [];
@@ -176,6 +186,19 @@ class FlBots {
                 this.think(sim, b);
             if ((sim.tick + b.i * 37) % (12 * sim.d.constants.tickRate) === 0)
                 this.shop(sim, b);
+        }
+    }
+    /** Designer 29 Nov: a pilot kill: a grudging AI pilot killed by a player takes the killer's lane next life. */
+    onPilotKill(sim, shooterPid, victimPid) {
+        const b = this.bots.find((q) => q.pid === victimPid), sp = sim.pilots.get(shooterPid);
+        if (!b || !sp || sp.player < 0 || sim.isBotPilot(shooterPid) || !(TRAITS[b.r.trait]?.grudge))
+            return;
+        const lane = sim.fkit.laneOf.get(shooterPid);
+        b.grudge = shooterPid;
+        if (lane !== undefined && lane < 3) {
+            sim.fkit.laneOf.set(b.pid, lane);
+            b.r = { ...b.r, lane };
+            this.stats.grudges = (this.stats.grudges ?? 0) + 1;
         }
     }
     /** Designer 29 Nov: a named AI pilot spends its credits: its own gear and the vehicle it calls down, turn about. */
@@ -327,7 +350,8 @@ class FlBots {
         if (b.r.kit.role === "medic" && this.medic(sim, b, s, team))
             return;
         // retreat when badly hurt (once per life: nothing heals it at the base, so it would only come back hurt)
-        if (b.mode !== "retreat" && hpF < 0.3 && !b.retreated) {
+        const T = TRAITS[b.r.trait] ?? TRAITS.protective;
+        if (b.mode !== "retreat" && hpF < T.retreat && !b.retreated) { // (designer 29 Nov: the threshold is the pilot's trait)
             b.retreated = true;
             b.mode = "retreat";
             b.modeUntil = sim.tick + 25 * sim.d.constants.tickRate;
