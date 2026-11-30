@@ -5906,7 +5906,7 @@ function updateCallHud(now) {
     ar.classList.toggle("bad", bad);
 }
 let rendered = [];
-let predDrawn = false, predGap = 0;
+let predDrawn = false, predGap = 0, ownPredicted = false;
 const renderedById = new Map();
 let bodyRender = null;
 const kindBuf = new Map();
@@ -6146,6 +6146,8 @@ function assemble(now, frameDt) {
             yaw = motionOut[2];
             alt = motionOut[5];
         } // m1; j1: the altitude arc from the same track
+        if (eb.id === myBody)
+            ownPredicted = !!(ridePos || pred); // (aim: an unpredicted own vehicle is drawn ~1 tick behind the sim)
         if (ridePos && eb.id === myBody) {
             x = ridePos.x;
             z = ridePos.z;
@@ -7511,7 +7513,10 @@ function updateAim(rt) {
         return toward(P);
     }
     // in a vehicle (driver or gunner): the station's primary weapon from the vehicle's hit-sphere centre (slice 2 rules)
-    const w = station.weapon[0] >= 0 ? station.weapon[0] : station.weapon[1];
+    // designer 29 Nov ("the Wasp machine gun is wildly inaccurate"): aim for the weapon being fired. RMB alone fires the
+    // second group (the Wasp's nose cannon, the Dart's Shadower, the gunship's rockets...); its lead and muzzle were the
+    // first group's (a 250 m/s rocket's lead on a 700 m/s cannon)
+    const w = rmb && !lmb && station.weapon[1] >= 0 ? station.weapon[1] : station.weapon[0] >= 0 ? station.weapon[0] : station.weapon[1];
     if (w < 0)
         return { yaw: camYaw, pitch: 0 };
     const range = cd.wRange[w], speed = cd.wSpeed[w], ballistic = cd.wBallistic[w] === 1;
@@ -7529,7 +7534,8 @@ function updateAim(rt) {
             return [br.x, br.cy, br.z];
         const k = (bt * data_ts_1.MAX_MOUNTS + mi) * 3, f = cd.tMuzzle[k], u = cd.tMuzzle[k + 1], r = cd.tMuzzle[k + 2];
         const hy = cd.tMountFixed[bt * data_ts_1.MAX_MOUNTS + mi] === 1 ? br.yaw : yaw, hx = Math.cos(hy), hz = Math.sin(hy);
-        return [br.x + hx * f - hz * r, br.simY + u, br.z + hz * f + hx * r];
+        const lead = ownPredicted ? 0 : lat; // designer 29 Nov: a fast aircraft's muzzle where the sim will fire from (it was metres behind)
+        return [br.x + (br.vx ?? 0) * lead + hx * f - hz * r, br.simY + u, br.z + (br.vz ?? 0) * lead + hz * f + hx * r];
     };
     const toward = (P) => {
         let yaw = camYaw, m2 = mountAt(yaw);
