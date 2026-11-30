@@ -1890,6 +1890,209 @@
             }
           }
         ]
+      },
+      "vehicleWeapons": {
+        "_doc": "Designer 29 Nov: weapons a vehicle type gains at a grade (its weak spot), fired on their own by the vehicle's systems while it is crewed. muzzle: [forward, up, right] metres (model space).",
+        "dart": [
+          {
+            "grade": 4,
+            "weapon": "up-at-rockets",
+            "name": "AT rocket pod",
+            "blurb": "fires anti-armour rockets at vehicles",
+            "muzzle": [
+              0.8,
+              1.1,
+              -0.7
+            ]
+          }
+        ],
+        "lancer": [
+          {
+            "grade": 3,
+            "weapon": "up-aa-missiles",
+            "name": "AA missile rack",
+            "blurb": "shoots down aircraft",
+            "muzzle": [
+              -1.681,
+              2.136,
+              0.48
+            ]
+          }
+        ],
+        "bastion": [
+          {
+            "grade": 3,
+            "weapon": "up-coax-mg",
+            "name": "Coax machine gun",
+            "blurb": "shreds pilots and infantry",
+            "muzzle": [
+              3.4,
+              2.5,
+              0.95
+            ]
+          },
+          {
+            "grade": 5,
+            "weapon": "up-aa-missiles",
+            "name": "AA missile rack",
+            "blurb": "shoots down aircraft",
+            "muzzle": [
+              -1.14,
+              3.78,
+              0
+            ]
+          }
+        ],
+        "hammer": [
+          {
+            "grade": 3,
+            "weapon": "up-pd-gun",
+            "name": "Point-defence gun",
+            "blurb": "guards it up close",
+            "muzzle": [
+              -1.9,
+              2.49,
+              0.62
+            ]
+          },
+          {
+            "grade": 5,
+            "weapon": "up-aa-missiles",
+            "name": "AA missile rack",
+            "blurb": "shoots down aircraft",
+            "muzzle": [
+              -1.434,
+              2.535,
+              0.5
+            ]
+          }
+        ],
+        "salvo": [
+          {
+            "grade": 4,
+            "weapon": "up-aa-missiles",
+            "name": "AA missile rack",
+            "blurb": "shoots down aircraft",
+            "muzzle": [
+              -1.834,
+              2.415,
+              -0.5
+            ]
+          }
+        ],
+        "flak": [
+          {
+            "grade": 3,
+            "weapon": "up-at-rockets",
+            "name": "AT rocket pod",
+            "blurb": "fires anti-armour rockets at vehicles",
+            "muzzle": [
+              0.497,
+              2.994,
+              0.52
+            ]
+          }
+        ],
+        "strider": [
+          {
+            "grade": 4,
+            "weapon": "up-coax-mg",
+            "name": "Leg-guard guns",
+            "blurb": "shreds infantry under its legs",
+            "muzzle": [
+              8.579,
+              9.714,
+              2.4
+            ]
+          }
+        ],
+        "mech": [
+          {
+            "grade": 4,
+            "weapon": "up-coax-mg",
+            "name": "Chest machine gun",
+            "blurb": "shreds pilots and infantry",
+            "muzzle": [
+              2.9,
+              7.5,
+              0.45
+            ]
+          }
+        ],
+        "wasp": [
+          {
+            "grade": 3,
+            "weapon": "up-aa-missiles",
+            "name": "Air-to-air missiles",
+            "blurb": "hunts aircraft",
+            "muzzle": [
+              0.454,
+              0.95,
+              2.48
+            ]
+          }
+        ],
+        "gunship": [
+          {
+            "grade": 4,
+            "weapon": "up-aa-missiles",
+            "name": "Air-to-air missiles",
+            "blurb": "hunts aircraft",
+            "muzzle": [
+              -0.83,
+              1.625,
+              2.6
+            ]
+          }
+        ],
+        "carrier": [
+          {
+            "grade": 2,
+            "weapon": "up-pd-gun",
+            "name": "Roof autocannon",
+            "blurb": "guards it up close",
+            "muzzle": [
+              -0.25,
+              3.31,
+              -0.42
+            ]
+          },
+          {
+            "grade": 4,
+            "weapon": "up-aa-missiles",
+            "name": "AA missile rack",
+            "blurb": "shoots down aircraft",
+            "muzzle": [
+              -2.484,
+              3.125,
+              0.05
+            ]
+          }
+        ],
+        "mule": [
+          {
+            "grade": 3,
+            "weapon": "up-pd-gun",
+            "name": "Nose autocannon",
+            "blurb": "guards it up close",
+            "muzzle": [
+              4.55,
+              0.42,
+              0.97
+            ]
+          },
+          {
+            "grade": 4,
+            "weapon": "up-aa-missiles",
+            "name": "AA missile rack",
+            "blurb": "shoots down aircraft",
+            "muzzle": [
+              -1.33,
+              2.156,
+              0.68
+            ]
+          }
+        ]
       }
     },
     "objectives": {

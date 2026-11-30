@@ -978,8 +978,8 @@ function onWorkerMsg(ev) {
                 snd.ui("error");
             }
             else {
-                const t = cd.typeIds.indexOf(String(m.type)), g = (flVgAll.get(t) ?? 1) + 1, pk = m.what === "vehicle" ? FL?.grades?.vehiclePerks?.[m.type]?.[g - 2] : null;
-                notify(m.what === "vehicle" ? `UPGRADED · your team's ${unitName(m.type)}s${pk ? ` · ${pk.name}: ${pk.blurb}` : ""}` : "UPGRADED · your gear", "good");
+                const t = cd.typeIds.indexOf(String(m.type)), g = (flVgAll.get(t) ?? 1) + 1, pk = m.what === "vehicle" ? FL?.grades?.vehiclePerks?.[m.type]?.[g - 2] : null, nw = m.what === "vehicle" ? (FL?.grades?.vehicleWeapons?.[m.type] ?? []).find((q) => q.grade === g) : null;
+                notify(m.what === "vehicle" ? `UPGRADED · your team's ${unitName(m.type)}s${pk ? ` · ${pk.name}: ${pk.blurb}` : ""}${nw ? ` · NEW WEAPON: ${nw.name} (${nw.blurb})` : ""}` : "UPGRADED · your gear", "good");
                 snd.ui("confirm");
             }
             setTimeout(flRenderPicker, 400);
@@ -2446,7 +2446,8 @@ function flArmoryHtml() {
         const t = cd.typeIds.indexOf(id);
         if (t < 0)
             continue;
-        const g = vg.get(t) ?? 1, perks = G.vehiclePerks?.[id] ?? []; // designer 29 Nov: each vehicle's own perk per grade
+        const g = vg.get(t) ?? 1, wpn = G.vehicleWeapons?.[id] ?? [], withW = (p, gr) => { const w = wpn.find((q) => q.grade === gr); return p && w ? { name: `${p.name} + ${w.name}`, blurb: `${p.blurb}; adds a ${w.name.toLowerCase()} that ${w.blurb}` } : p; };
+        const perks = (G.vehiclePerks?.[id] ?? []).map((p, i) => withW(p, i + 2)); // designer 29 Nov: each vehicle's own perk (and any weapon) per grade
         cards += btn(`vehicle:${id}`, unitName(id), g, cost(G.vehicleCost, g), `+${Math.round(G.vehicleDamagePerGrade * 100)}% damage, −${Math.round(G.vehicleArmourPerGrade * 100)}% damage taken per grade, plus its own perk, for every ${unitName(id)} on your team`, g < G.max ? perks[g - 1] ?? null : null, perks.slice(0, g - 1));
     }
     return `<div class="lo"><div class="lo-group"><div class="lo-g">Armory · ₵${e.cr}${e.behind ? " · <span style=\"color:#ffd23c\">behind: +25% credits</span>" : ""}</div><div class="lo-step"><div class="lo-h"><span class="lo-l">Upgrade</span><span class="lo-c">Grades I–V</span><span class="lo-hint">credits from kills, objectives and time · your gear is yours, vehicle grades are your team's · reset each match</span></div><div class="lo-row">${cards}</div></div></div></div>`;

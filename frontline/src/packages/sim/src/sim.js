@@ -2564,7 +2564,7 @@ class Sim {
         for (let m = 0; m < data_ts_1.MAX_MOUNTS; m++) {
             const j = d.tMountCrewSeat[t * data_ts_1.MAX_MOUNTS + m];
             if (m >= this.mCount[s] || j < 0) {
-                this.mOn[mb + m] = 1;
+                this.mOn[mb + m] = j < 0 && m >= d.tMountCount[t] && m < this.mCount[s] ? (n > 0 ? 1 : 0) : 1; // designer 29 Nov: a grade weapon fires while crewed
                 this.mAimMul[mb + m] = 1;
                 continue;
             }

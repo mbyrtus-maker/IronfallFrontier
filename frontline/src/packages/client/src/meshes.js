@@ -6761,6 +6761,8 @@ class UpKit {
     T = [];
     /** The plates laid so far, by name: the grade 5 trim and emblems go on them. */
     P = {};
+    /** The weapons the kit mounts: { weapon, grade, part, turret, pts (muzzle points, model space, turret forward) }. */
+    W = [];
     constructor(kind, base, s) {
         this.kind = kind;
         this.s = s;
@@ -7359,7 +7361,78 @@ class UpKit {
             this.lathe(x0 + L * 0.4, cy, z, [[0, r * 1.1], [L * 0.1, r * 1.1]], 5, [[[1, 1, 1], 2]]);
         b.set(DARK, 0, 0);
         this.obox([x0 + L * 0.1, cy, z], [1, 0, 0], [0, 1, 0], [0, 0, 1], L * 0.07, r * 2.1, 0.012 * s, "xX");
-        return hit;
+        return { tip: [x0 + L, cy, z] };
+    }
+    /** Notes a weapon the kit mounts from `grade` on, with its muzzle points (see upgradeMuzzles). */
+    arm(weapon, grade, part, pts) { this.W.push({ weapon, grade, part, turret: part > 0.5, pts: pts.map((p) => p.map((v) => Math.round(v * 1000) / 1000)) }); }
+    /** Whether the hull (the given part) is within `reach` of the point p looking along d: what a weapon is fixed to. */
+    fixed(p, d, reach, part = 0) { const h = this.cast(p, vnorm(d), reach); return !!h && h.t < reach * 2 && h.part === part && !this.noGo(h); }
+    /**
+     * A chunky gun pointing +x with its muzzle at (tx, y, z): a receiver with an ammunition box, a jacketed barrel and a
+     * muzzle brake, r the barrel radius. o.pitch (rad) tips it about its mount (negative: aimed low). Returns the muzzle.
+     */
+    gun(tx, y, z, len, r, part, o = {}) {
+        const b = this.b, x0 = tx - len, m = b.mark(), X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
+        b.set(GUN, 0, part);
+        this.obox([x0 + len * 0.2, y, z], X, Y, Z, len * 0.2, r * 2.3, r * 2.0);
+        b.set(OLIVE, 0, part);
+        this.obox([x0 + len * 0.2, y - r * 0.6, z + (o.side ?? 1) * r * 3.1], X, Y, Z, len * 0.13, r * 1.9, r * 1.2, o.side < 0 ? "Z" : "z");
+        b.set(STEEL, 0, part);
+        b.cyl(x0 + len * 0.4, y, z, r * 1.5, r * 1.4, len * 0.26, 6, "x", false, Math.PI / 6);
+        b.set(GUN, 0, part);
+        b.cyl(x0 + len * 0.66, y, z, r, r * 0.92, len * 0.24, 6, "x", false, Math.PI / 6);
+        b.set(DARK, 0, part);
+        b.cyl(tx - len * 0.1, y, z, r * 1.55, r * 1.55, len * 0.1, 6, "x", true, Math.PI / 6);
+        b.set(GBLK, 0, part);
+        b.disc(tx + 0.03, y, z, r * 0.8, 6, "x", 1);
+        const px = x0 + len * 0.2, a = o.pitch ?? 0;
+        if (a)
+            b.rotZ(m, a, px, y);
+        return [px + Math.cos(a) * (tx - px), y + Math.sin(a) * (tx - px), z];
+    }
+    /**
+     * A box launcher on a pedestal standing on the deck at (x, z), raised a (rad): n tubes across by 2 rows with missile
+     * noses in their mouths. o.at: an anti-armour rocket pod (two fat tubes, a steel drum box with a hazard band) instead
+     * of the four-tube anti-air rack. Rides on the part it stands on. Returns the muzzle (the middle of its face).
+     */
+    launcher(x, z, o = {}) {
+        const hit = this.deck(x, z, o.top);
+        if (!hit || this.noGo(hit) || hit.part > 1.5)
+            return this.skip(`launcher ${x},${z}`, hit ? "glass, light or moving part" : "no deck under it");
+        const b = this.b, s = this.s, part = hit.part, at = !!o.at, y0 = hit.p[1] - 0.02, ph = o.ph ?? (at ? 0.14 : 0.3) * s, py = y0 + ph + 0.06 * s;
+        const hx = (at ? 0.5 : 0.46) * s, hy = (at ? 0.15 : 0.23) * s, hz = (at ? 0.3 : 0.27) * s, a = o.pitch ?? (at ? 0.1 : 0.38), X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], cx = x + 0.1 * s;
+        b.set(GUN, 0, part);
+        b.cyl(x, y0, z, 0.13 * s, 0.1 * s, ph, 5, "y", false);
+        this.obox([x, py - 0.02 * s, z], X, Y, Z, 0.16 * s, 0.07 * s, hz * 0.8, "");
+        const m = b.mark();
+        b.set(at ? STEEL : UP_PLATE, at ? 0 : 1, part);
+        this.obox([cx, py + hy * 0.6, z], X, Y, Z, hx, hy, hz, "");
+        b.set(at ? HAZARD : UP_DARKPL2, at ? 0 : 1, part);
+        this.obox([cx - hx * 0.35, py + hy * 0.6, z], X, Y, Z, hx * 0.14, hy * 1.06, hz * 1.06, "xX"); // a band round the box
+        b.set(GBLK, 0, part);
+        b.quad([cx + hx + 0.03, py - hy * 0.3, z - hz * 0.9], [cx + hx + 0.03, py - hy * 0.3, z + hz * 0.9], [cx + hx + 0.03, py + hy * 1.5, z + hz * 0.9], [cx + hx + 0.03, py + hy * 1.5, z - hz * 0.9], [cx, py, z]);
+        b.set(at ? HAZARD : [0.92, 0.92, 0.88], 0, part);
+        for (const dz of [-0.5, 0.5])
+            for (const dy of at ? [0.6] : [0.15, 1.05]) {
+                const r = (at ? 0.62 : 0.36) * hy * (at ? 1 : 1);
+                b.cyl(cx + hx + 0.03, py + hy * dy, z + dz * hz, r, 0.001, r * 1.5, at ? 6 : 4, "x", false, Math.PI / 4);
+            }
+        b.rotZ(m, a, x, py);
+        const fx = cx + hx - x, fy = hy * 0.6;
+        return { tip: [x + Math.cos(a) * fx - Math.sin(a) * fy, py + Math.sin(a) * fx + Math.cos(a) * fy, z], part };
+    }
+    /** A gun on a pintle standing on the deck at (x, z), behind a small shield: a point-defence mount. Returns the muzzle. */
+    pintle(x, z, h, len, r, o = {}) {
+        const hit = this.deck(x, z, o.top);
+        if (!hit || this.noGo(hit) || hit.part > 1.5)
+            return this.skip(`pintle ${x},${z}`, hit ? "glass, light or moving part" : "no deck under it");
+        const b = this.b, s = this.s, part = hit.part, y0 = hit.p[1] - 0.02, y = y0 + h;
+        b.set(GUN, 0, part);
+        b.cyl(x, y0, z, 0.12 * s, 0.07 * s, h - r * 2, 5, "y", false);
+        const tip = this.gun(x + len * 0.8, y, z, len, r, part, o);
+        b.set(UP_PLATE, 1, part);
+        this.obox([x + len * 0.24, y + r * 0.6, z], [0.97, 0.26, 0], [-0.26, 0.97, 0], [0, 0, 1], 0.025 * s, r * 4.2, r * 5.5, "");
+        return { tip, part };
     }
     /** A hazard band across a plate between u0 and u1 (0..1 across its face). */
     hazard(P, u0, u1) {
@@ -7497,7 +7570,9 @@ function upLancer(U, g) {
         return;
     U.mast(-2.6, 0.95, 1.5);
     U.crate(-2.2, -0.4, 0.4, 0.2, 0.3, 0.1);
-    U.jerry(-1.75, 0.3, 2, Math.PI / 2);
+    const aa = U.launcher(-2.15, 0.48);
+    if (aa)
+        U.arm("AA missile rack", 3, aa.part, [aa.tip]);
     if (g < 4)
         return;
     U.mir((m) => {
@@ -7526,7 +7601,9 @@ function upHammer(U, g) {
         return;
     U.mast(-3.1, 1.15, 1.7);
     U.crate(-2.5, -0.5, 0.45, 0.22, 0.34, -0.1);
-    U.jerry(-1.9, 0.5, 1, Math.PI / 2);
+    const pd = U.pintle(-2.9, 0.62, 0.75, 1.25, 0.065);
+    if (pd)
+        U.arm("point-defence autocannon", 3, pd.part, [pd.tip]);
     if (g < 4)
         return;
     U.era([3, 1.76, 0], [-1, 0, 0], 0.8, 0.24, 2, 1);
@@ -7540,6 +7617,9 @@ function upHammer(U, g) {
         return;
     U.mir((m) => U.trim(U.P["ring" + m], 2, 0.05));
     U.shield(1.0, 2.25, 0, 0.6, 0.72, 1, { pitch: 0.95, px: 0.2, py: 2.25 });
+    const aa = U.launcher(-1.95, 0.5);
+    if (aa)
+        U.arm("AA missile rack", 5, aa.part, [aa.tip]);
     U.pennant(-3.1, -0.9, 1.5);
 }
 function upFlak(U, g) {
@@ -7554,6 +7634,9 @@ function upFlak(U, g) {
     U.crate(-2.5, -0.5, 0.45, 0.22, 0.34, -0.1);
     U.jerry(-1.9, 0.5, 2, Math.PI / 2);
     U.reel(1.7, -1.1, 0.3, 0.2, "z");
+    const at = U.launcher(-0.15, 0.52, { at: true });
+    if (at)
+        U.arm("anti-armour rocket pod", 3, at.part, [vadd(at.tip, [0, 0, -0.165]), vadd(at.tip, [0, 0, 0.165])]);
     if (g < 4)
         return;
     U.era([1.1, 2.35, 0], [-0.83, -0.55, 0], 0.66, 0.4, 2, 1);
@@ -7579,9 +7662,11 @@ function upSalvo(U, g) {
         return;
     U.mast(-3.0, 1.2, 1.7);
     U.crate(-2.3, 0.35, 0.36, 0.2, 0.3, 0.1);
-    U.jerry(-2.4, -0.55, 1, 0);
     if (g < 4)
         return;
+    const aa = U.launcher(-2.35, -0.5);
+    if (aa)
+        U.arm("AA missile rack", 4, aa.part, [aa.tip]);
     U.mir((m) => {
         U.era([1.2, 2.12, m * 0.4], [-0.85, -0.52, 0], 0.4, 0.4, 1, 1, { tol: 0.3, cover: 0.1 });
         U.blocks(U.P["pod" + m], 2, 1, m > 0 ? 0.03 : 0.5, m > 0 ? 0.5 : 0.97, 0.12, 0.88);
@@ -7611,6 +7696,7 @@ function upBastion(U, g) {
     if (g < 3)
         return;
     U.mir((m) => U.skirt(m, -3.7, 3.3, 0.56, 0.1, 4, { name: "skirt" }));
+    U.arm("coaxial machine gun", 3, 1, [U.gun(3.4, 2.5, 0.95, 2.3, 0.08, 1)]);
     U.mast(-4.0, 0, 2.0);
     U.crate(-3.1, 0.75, 0.5, 0.25, 0.4, 0.1);
     U.jerry(-3.5, -0.2, 2, Math.PI / 2);
@@ -7636,7 +7722,10 @@ function upBastion(U, g) {
         U.chevron(null, null, 0, 3, { on: U.square(U.P[`side${m}1`], 1.3) });
     });
     U.shield(2.0, 2.3, 0, 0.36, 0.8, 2);
-    U.pennant(-1.7, 0, 1.6);
+    const aa = U.launcher(-1.75, 0);
+    if (aa)
+        U.arm("AA missile rack", 5, aa.part, [aa.tip]);
+    U.pennant(-1.5, -0.72, 1.6);
 }
 /** Dart (scout): no turret; the kit goes on the hull, the nacelles and the tail fins. */
 function upDart(U, g) {
@@ -7661,6 +7750,9 @@ function upDart(U, g) {
         U.blocks(SK(m, 1), 2, 1, 0.06, 0.94, 0.12, 0.8, 0.07);
         U.smoke([-1.25, 1.4, m * 0.36], [0, -1, 0], 2, { from: 0, fwd: [0.4, 0, m], sides: 4, size: 0.9 });
     });
+    const at = U.launcher(0.3, -0.7, { at: true, top: 1.6 });
+    if (at)
+        U.arm("anti-armour rocket pod", 4, at.part, [vadd(at.tip, [0, 0, -0.128]), vadd(at.tip, [0, 0, 0.128])]);
     U.cage([-5, 0.62, 0], [1, 0, 0], 1.5, 0.42, 3);
     if (g < 5)
         return;
@@ -7683,6 +7775,9 @@ function upCarrier(U, g) {
         [-1.85, 1.25].forEach((x, k) => U.plate([x, 2.02, m * 1.43], [0, -0.5, -0.866 * m], k ? 2.2 : 1.9, 0.36, { name: `top${m}${k}`, cover: 0.09, col: UP_PLATE2 }));
     });
     U.patch([2.0, 2.6, -0.6], [0, -1, 0], 0.5, 0.4, 0.2, { from: 0 });
+    const ac = U.pintle(-1.45, -0.42, 0.95, 1.5, 0.08);
+    if (ac)
+        U.arm("roof autocannon", 2, ac.part, [ac.tip]);
     if (g < 3)
         return;
     U.mast(-3.7, 1.05, 1.7);
@@ -7696,6 +7791,9 @@ function upCarrier(U, g) {
         U.smoke([0.8, 2.62, m * 3], [0, 0, -m], 2, { size: 0.8, sides: 4 });
     });
     U.cage([-6, 1.3, 0], [1, 0, 0], 2.5, 1.3, 5);
+    const aa = U.launcher(-3.0, 0.05);
+    if (aa)
+        U.arm("AA missile rack", 4, aa.part, [aa.tip]);
     if (g < 5)
         return;
     U.mir((m) => {
@@ -7719,11 +7817,15 @@ function upWasp(U, g) {
     });
     if (g < 3)
         return;
+    const aam = [];
     U.mir((m) => {
         U.spaced([1.1, 0.45, m * 6], [0, 0, -m], 0.8, 0.42, { name: "pod" + m, so: 0.03, th: 0.05, legs: [[-0.6, 0], [0.6, 0]], col: D });
-        U.rail(-0.2, m * 2.48, { top: 1.2, glow: g >= 5 });
+        const r = U.rail(-0.2, m * 2.48, { top: 1.2, glow: g >= 5 });
+        if (r)
+            aam.push(r.tip);
         U.P["fin" + m] = U.fin([[-6.42, 0.74, m * 1.2], [-5.5, 0.74, m * 1.2], [-5.85, 1.3, m * 1.2], [-6.5, 1.36, m * 1.2]], [0, 0, m * 0.07], { anchor: [[-5.95, 0.72, m * 1.5], [0, 0, -m]], glow: g >= 5 ? [0.62, 0.8] : null, col: D });
     });
+    U.arm("air-to-air missiles", 3, 0, aam);
     U.mast(-4.4, 0, 0.8);
     if (g < 4)
         return;
@@ -7772,17 +7874,25 @@ function upMule(U, g) {
     });
     U.mast(-2.9, 0.55, 1.1);
     U.crate(0.7, -0.4, 0.3, 0.15, 0.24, 0.1, OLIVE, { top: 2.6 });
+    if (U.fixed([3.1, 0.42, 1.3], [0, 0, -1], 0.5))
+        U.arm("nose autocannon", 3, 0, [U.gun(4.55, 0.42, 0.97, 1.7, 0.07, 0)]);
+    else
+        U.skip("nose autocannon", "nothing to fix it to");
     if (g < 4)
         return;
+    const aam = [];
     U.mir((m) => {
         U.blocks(U.P["fore" + m], 3, 1, 0.03, 0.97, 0.08, 0.92, 0.09);
-        U.rail(-2.1, m * 0.68, { top: 2.6, glow: g >= 5 });
+        const r = U.rail(-2.1, m * 0.68, { top: 2.6, glow: g >= 5 });
+        if (r)
+            aam.push(r.tip);
         U.blocks(U.P["brow" + m], 4, 1, 0.03, 0.97, 0.1, 0.9, 0.08);
         U.blocks(U.P["belly" + m], 3, 1, m > 0 ? 0.03 : 0.5, m > 0 ? 0.5 : 0.97, 0.1, 0.9, 0.08);
         U.hazard(U.P["belly" + m], m > 0 ? 0.86 : 0.04, m > 0 ? 0.96 : 0.14);
         U.smoke([-3.5, 1.5, m * 3], [0, 0, -m], 2, { fwd: [-1, 0, 0], size: 0.9, sides: 4 });
         U.hazard(U.P["roofaft" + m], 0.06, 0.3);
     });
+    U.arm("AA missile rack", 4, 0, aam);
     U.blocks(roof, 1, 4, 0.6, 0.98, 0.04, 0.96, 0.09);
     U.cage([-7, 1.2, 0], [1, 0, 0], 1.5, 1.1, 4);
     if (g < 5)
@@ -7832,16 +7942,21 @@ function upGunship(U, g) {
     U.crate(-2.5, 0, 0.3, 0.13, 0.24, 0, OLIVE, { tol: 0.2, top: 3.2 });
     if (g < 4)
         return;
+    const aam = [];
     U.mir((m) => {
         U.store(-1.5, m * 2.65, { pod: true, len: 1.5, r: 0.15, shift: 0.6, glow: g >= 5 });
-        for (const z of [2.6, 2.84])
-            U.rail(-1.6, m * z, { top: 2.2, glow: g >= 5 });
+        for (const z of [2.6, 2.84]) {
+            const r = U.rail(-1.6, m * z, { top: 2.2, glow: g >= 5 });
+            if (r)
+                aam.push(r.tip);
+        }
         U.blocks(U.P["cheek" + m], 3, 1, 0.03, 0.97, 0.08, 0.92, 0.09);
         U.blocks(U.P["pod" + m], 3, 1, m > 0 ? 0.03 : 0.5, m > 0 ? 0.5 : 0.97, 0.1, 0.9, 0.08);
         U.hazard(U.P["root" + m], 0.42, 0.58);
         U.smoke([-4.2, 1.9, m * 3], [0, 0, -m], 3, { fwd: [-1, 0, 0], size: 0.9 });
         U.cage([-5.5, 1.62, m * 3], [0, 0, -m], 1.0, 0.5, 3, { so: 0.16, legs: [[-0.8, 0], [0.8, 0]] });
     });
+    U.arm("air-to-air missiles", 4, 0, aam);
     if (g < 5)
         return;
     U.mir((m) => {
@@ -7882,6 +7997,10 @@ function upMech(U, g) {
         U.smoke([0.45, 10.6, m * 0.95], [0, -1, 0], 3, { from: 0, fwd: [1, 0, m * 0.5], size: 0.75 });
     });
     U.cage([-6, 8.6, 0], [1, 0, 0], 1.8, 1.4, 5, { bar: 0.05 });
+    if (U.fixed([1.2, 7.5, 0.45], [-1, 0, 0], 0.5))
+        U.arm("chest machine gun", 4, 0, [U.gun(2.9, 7.5, 0.45, 2.0, 0.1, 0)]);
+    else
+        U.skip("chest gun", "nothing to fix it to");
     if (g < 5)
         return;
     U.trim(chest, 2, 0.06);
@@ -7928,6 +8047,15 @@ function upStrider(U, g) {
         U.smoke([-1.3, 14.75, m * 9], [0, 0, -m], 3, { size: 0.8 });
     });
     U.cage([-12, 11.4, 0], [1, 0, 0], 4.6, 2.4, 6, { mid: true });
+    const lg = [];
+    U.mir((m) => {
+        if (U.fixed([6.7, 10.4, m * 2.4], [-1, 0, 0], 0.6))
+            lg.push(U.gun(8.7, 10.4, m * 2.4, 2.5, 0.16, 0, { pitch: -0.35, side: m }));
+        else
+            U.skip("leg-guard gun " + m, "nothing to fix it to");
+    });
+    if (lg.length)
+        U.arm("leg-guard machine guns", 4, 0, lg);
     if (g < 5)
         return;
     U.trim(bow, 2, 0.1);
@@ -7948,7 +8076,7 @@ const UP_KITS = {
     scout: [0.85, upDart], carrier: [1.1, upCarrier], air: [0.85, upWasp], dropship: [1.0, upMule], gunship: [1.0, upGunship],
     mech: [1.8, upMech], siege: [2.6, upStrider],
 };
-const upBase = new Map(), upCache = new Map();
+const upBase = new Map(), upCache = new Map(), upArms = new Map();
 /**
  * The add-on mesh of a vehicle kind's upgrade kit at a grade (2 to 5, cumulative; null at grade 1 and for kinds without
  * a kit). Draw it with the vehicle's own instance data: it carries the base mesh's pivot, hover, bob, recoil and sizes.
@@ -7985,9 +8113,19 @@ function vehicleUpgrade(kind, grade) {
     if (base.rotors)
         m.rotors = base.rotors;
     upCache.set(key, m);
+    upArms.set(key, U.W.filter((w) => w.grade <= g));
     return m;
 }
 exports.vehicleUpgrade = vehicleUpgrade;
+/**
+ * The weapons a kind's kit mounts at a grade (cumulative): [{ weapon, grade (from which it is there), part, turret, pts }],
+ * pts the muzzle points in the base mesh's model space (a turret weapon's with the turret facing forward), as in MUZZLES.
+ */
+function upgradeMuzzles(kind, grade = 5) {
+    const g = Math.min(5, Math.floor(grade));
+    return vehicleUpgrade(kind, g) ? upArms.get(`${kind}~G${g}`) : [];
+}
+exports.upgradeMuzzles = upgradeMuzzles;
 /** Preview kinds "<kind>~G<g>" (g 2..5): the base mesh with its grade g kit merged in (tools/render_kind.js heavy~G5 ...). */
 function upPreview(k) {
     const m = /^(.+)~G([2-5])$/.exec(k);

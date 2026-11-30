@@ -127,6 +127,7 @@ class FKit {
         const AP = sim.d.raw.constants.frontline?.aiPilots; // 4c: AI teammates and Hegemony pilots (allies, enemies; off when both 0)
         this.bots = AP && (AP.allies > 0 || AP.enemies > 0) && !sim.noFlBots ? new flbots_ts_1.FlBots(AP) : null;
         this.emptyW = this.R.empty;
+        this.vWeapons = this.initVehicleWeapons(sim.d);
         const d = sim.d, nu = d.unitCount;
         this.refill = new Uint8Array(d.typeIds.length);
         d.raw.buildings.forEach((b, i) => { if (b.effects?.pilotEnergyRefill)
@@ -875,6 +876,77 @@ class FKit {
         this.pkCache.set(k, { g, p });
         return p;
     }
+    /** Designer 29 Nov: per type, the weapons it gains at grades ({grade, w, m: mount index}); the extra mounts' muzzles
+     *  are written into this sim's compiled data (AI-fired: no crew seat). */
+    initVehicleWeapons(d) {
+        const VW = this.R.grades?.vehicleWeapons, out = new Map();
+        if (!VW)
+            return out;
+        for (const [id, list] of Object.entries(VW)) {
+            const t = d.typeIds.indexOf(id);
+            if (t < 0 || !Array.isArray(list))
+                continue;
+            const rows = [];
+            list.slice().sort((a, b) => a.grade - b.grade).forEach((e, k) => {
+                const w = d.weaponIds.indexOf(e.weapon), m = d.tMountCount[t] + k;
+                if (w < 0 || m >= data_ts_1.MAX_MOUNTS)
+                    return;
+                const i = t * data_ts_1.MAX_MOUNTS + m;
+                d.tMountCrewSeat[i] = -1;
+                d.tMountFixed[i] = 0;
+                d.tMountManual[i] = 0; // (fired by the AI; maxRange is not raised, so a tank does not chase aircraft for its AA rack)
+                d.tMountExtra[i] = 0;
+                d.tMuzzle[i * 3] = e.muzzle?.[0] ?? 0;
+                d.tMuzzle[i * 3 + 1] = e.muzzle?.[1] ?? 2;
+                d.tMuzzle[i * 3 + 2] = e.muzzle?.[2] ?? 0;
+                rows.push({ grade: e.grade, w, m });
+            });
+            if (rows.length)
+                out.set(t, rows);
+        }
+        return out;
+    }
+    /** Fits (or removes) the grade weapons on every vehicle whose team's grade changed; the extra mounts fire only while crewed. */
+    mountStep(sim) {
+        if (!this.vWeapons.size || !this.vgrade.size)
+            return;
+        const d = sim.d, MM = data_ts_1.MAX_MOUNTS;
+        for (let o = 0; o < sim.hi; o++) {
+            if (!sim.alive[o])
+                continue;
+            const t = sim.etype[o], rows = this.vWeapons.get(t);
+            if (!rows || sim.team[o] > 1)
+                continue;
+            const g = this.vehicleGrade(sim.team[o], t), base = d.tMountCount[t];
+            let want = base;
+            for (const r of rows)
+                if (r.grade <= g)
+                    want = r.m + 1;
+            if (sim.mCount[o] !== want) {
+                for (const r of rows) {
+                    const ci = o * MM + r.m;
+                    sim.mWeapon[ci] = r.m < want ? r.w : -1;
+                    sim.mFixed[ci] = 0;
+                    sim.cooldown[ci] = 0;
+                    sim.mTgtSlot[ci] = -1;
+                    sim.mTgtId[ci] = 0;
+                    sim.mAimMul[ci] = 1;
+                    sim.mDX[ci] = sim.dirX[o];
+                    sim.mDZ[ci] = sim.dirZ[o];
+                    sim.mLock[ci] = 0;
+                    sim.mReady[ci] = 0;
+                    sim.mChg[ci] = 0;
+                    sim.mHeat[ci] = 0;
+                    sim.mRxId[ci] = 0;
+                    sim.mRxT[ci] = 0;
+                }
+                sim.mCount[o] = want;
+            }
+            for (const r of rows)
+                if (r.m < want)
+                    sim.mOn[o * MM + r.m] = sim.nOcc[o] > 0 && sim.critTick[o] < 0 ? 1 : 0;
+        }
+    }
     /** The perks of slot s (a vehicle; others: none). */
     perkSlot(sim, s) {
         const t = sim.etype[s];
@@ -1077,6 +1149,8 @@ class FKit {
         if (sim.tick % 10 === 0)
             this.tagStep(sim);
         this.econStep(sim);
+        if (sim.tick % 10 === 3)
+            this.mountStep(sim); // designer 29 Nov: grade weapons
         if (sim.lanes)
             (0, flobj_ts_1.objStep)(this, sim);
         if (this.bots)
