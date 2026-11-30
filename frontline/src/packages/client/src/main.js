@@ -2410,6 +2410,7 @@ let flEconNow = null, flEconKey = "";
 function flEconSeen(e) {
     const prev = flEconNow;
     flEconNow = e;
+    flVgAll = new Map(e?.vgAll ?? []);
     if (!e)
         return;
     if (prev && e.cr > prev.cr + 30 && e.streak > prev.streak)
@@ -5891,6 +5892,25 @@ let predDrawn = false, predGap = 0;
 const renderedById = new Map();
 let bodyRender = null;
 const kindBuf = new Map();
+/** Designer 29 Nov: vehicle grade kits (meshes.ts vehicleUpgrade), registered the first time a grade is seen. */
+const upMissing = new Set(), upStats = { drawn: 0, kinds: 0 };
+let flVgAll = new Map(); // team * 1000 + type -> grade (from the Frontline HUD state)
+function upKindBuf(kind, g) {
+    const key = `${kind}~up${g}`;
+    let b = kindBuf.get(key);
+    if (b || upMissing.has(key))
+        return b ?? null;
+    const m = (0, meshes_ts_1.vehicleUpgrade)(kind, g);
+    if (!m) {
+        upMissing.add(key);
+        return null;
+    }
+    R.addKind(key, m, true);
+    b = { a: new Float32Array(render_ts_1.INST_FLOATS * 16), n: 0 };
+    kindBuf.set(key, b);
+    upStats.kinds++;
+    return b;
+}
 /** F3: kinds with rotors (meshes.ts MeshData.rotors) and their per-entity rotor angle / spin (0 stopped .. 1 full power). */
 const ROTOR_KIND = new Set(["air", "dropship"]);
 const ROTOR_IDLE = 0.35, ROTOR_REV_S = 9;
@@ -6066,6 +6086,7 @@ function assemble(now, frameDt) {
                 gaits.delete(id);
     renderedById.clear();
     bodyRender = null;
+    upStats.drawn = 0;
     for (const k of kindBuf.values())
         k.n = 0;
     stanceStats.drawn = 0;
@@ -6393,6 +6414,15 @@ function assemble(now, frameDt) {
             stanceStats.drawn++;
         } // C8 (ruling 42): other pilots' stance
         kb.n++;
+        if (flVgAll.size && !faint) { // designer 29 Nov: the team's vehicle grade shows as an upgrade kit drawn over the hull
+            const g = flVgAll.get(eb.team * 1000 + t) ?? 1, ub = g >= 2 ? upKindBuf(kind, g) : null;
+            if (ub) {
+                ub.a = grow(ub.a, (ub.n + 1) * render_ts_1.INST_FLOATS);
+                copyInst(ub.a, ub.n * render_ts_1.INST_FLOATS, kb.a, (kb.n - 1) * render_ts_1.INST_FLOATS);
+                ub.n++;
+                upStats.drawn++;
+            }
+        }
         if (isBunker(t)) { // B1: the mounts fitted at the bunker's level on its roof; a manned mount turns with the aim and recoils
             const nm = Math.min(3, bunkerFitted(eb.crew));
             for (let m = 0; m < nm; m++) {
@@ -13755,6 +13785,8 @@ G.__ironfall = {
     terrainLod(on) { R.terrainLod = !!on; return R.terrainLod; },
     cullStats() { return { terrainLod: [...R.terrainLodN], terrainCulled: R.terrainCulled, terrainChunks: R.terrainChunks?.length ?? 0, ...bigStats }; },
     flEcon() { return flEconNow; },
+    flTestGrade(team, type, g) { send({ t: "flTestGrade", team, type, g }); },
+    upStats() { return { ...upStats, vg: [...flVgAll] }; },
     flTestKill(name, died) { const q = flBotsNow.find((r) => r[1] === name); if (!q) return null; flPilotKill(died ? { a: q[0], b: pilotId } : { a: pilotId, b: q[0] }); return q[0]; }, // test aid: trash talk / taunts
     feedNow() { return feedLog.slice(-6); },
     flTestGrant(pool, ids) { return progression_ui_ts_1.c7a.testGrant(pool, ids); }, // test aid: unlocks without tokens

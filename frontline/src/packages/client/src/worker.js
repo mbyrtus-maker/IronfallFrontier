@@ -1029,6 +1029,10 @@ ctx.onmessage = (ev) => {
                 if (sim)
                     flTalkAll(sim, scen.pilotId, m.to, m.text);
                 break;
+            case "flTestGrade": // test aid: sets a team's vehicle grade
+                if (sim.fkit)
+                    sim.fkit.vgrade.set(m.team * 1000 + sim.d.typeIds.indexOf(String(m.type)), m.g);
+                break;
             case "flBuy": // designer 29 Nov: a grade bought at the Command Core
                 if (sim && sim.fkit) {
                     const why = flAtCore(sim, scen.pilotId) ? sim.fkit.buyGrade(sim, 0, m.what === "vehicle" ? "vehicle" : "loadout", sim.d.typeIds.indexOf(String(m.type ?? ""))) : "notAtCore";
@@ -1157,7 +1161,7 @@ function flTalkAll(s, from, to, text) {
  *  state and the AI pilots (the host's own snapshot message carries it; guests get it as "flside"). */
 function flSide(s, pilotId, slot = 0) {
     const me = s.pilots.get(pilotId), F = s.fkit, pl = me ? me.player : slot, tm = me ? me.team : (F.pteam.get(pl) ?? 0);
-    const econ = F.R.grades ? { cr: F.creditsOf(pl), g: F.loadoutGrade(pl), vg: [...F.vgrade].filter(([k]) => Math.floor(k / 1000) === tm).map(([k, v]) => [k % 1000, v]), behind: F.behind[tm], streak: F.streak.get(pl) ?? 0, bounty: F.bountyOf(pl) } : null;
+    const econ = F.R.grades ? { cr: F.creditsOf(pl), g: F.loadoutGrade(pl), vg: [...F.vgrade].filter(([k]) => Math.floor(k / 1000) === tm).map(([k, v]) => [k % 1000, v]), vgAll: [...F.vgrade], behind: F.behind[tm], streak: F.streak.get(pl) ?? 0, bounty: F.bountyOf(pl) } : null;
     return { econ, drops: s.fkit.drops.map((q) => [q.pid, q.sx, q.sz, q.x, q.z, q.launch, q.land]), pods: s.fkit.pods.map((q) => [q.x, q.z, q.team, q.left]), locks: flLocks(s, pilotId), pings: s.fkit.pingsOf(s, 0).map((q) => [Math.round(q.x), Math.round(q.z), q.kind, q.who, Math.ceil((q.until - s.tick) / s.d.constants.tickRate)]), wave: flWave(s), bots: s.fkit.bots ? s.fkit.bots.status(s).map((q) => [q.id, q.name, q.team, q.role, q.lane, q.state, q.mode, q.eid, q.hp, q.deaths, q.down, q.rev, q.trait]) : [] };
 }
 /** Frontline: the missile locks of the vehicle the player's pilot sits in (entity ids). */
