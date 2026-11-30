@@ -2162,8 +2162,8 @@
       },
       "boost": {
         "radiusMetres": 9,
-        "mul": 1.5,
-        "seconds": 8,
+        "mul": 1.9,
+        "seconds": 3,
         "pads": [
           [
             430,
@@ -2201,7 +2201,10 @@
             1,
             1.5708
           ]
-        ]
+        ],
+        "fadeSeconds": 2,
+        "footMul": 1.4,
+        "_doc": "Designer 29 Nov: a pad is an afterburner kick like the Dart's full boost (60 / 32 m/s = 1.9x) for 3 s, easing off over 2 s; pilots on foot get footMul."
       }
     }
   }

@@ -236,7 +236,7 @@ function boostStep(F, sim, O) {
     for (const [k, u] of F.boosted)
         if (u <= t)
             F.boosted.delete(k);
-    const r2 = B.radiusMetres * B.radiusMetres, dur = Math.round(B.seconds * sim.d.constants.tickRate);
+    const r2 = B.radiusMetres * B.radiusMetres, dur = Math.round((B.seconds + (B.fadeSeconds ?? 0)) * sim.d.constants.tickRate);
     for (let s = 0; s < sim.hi; s++) {
         if (!sim.alive[s] || sim.team[s] > 1)
             continue;
@@ -258,7 +258,11 @@ function boostStep(F, sim, O) {
 /** Speed multiplier from a boost pad for slot s. */
 function boostMul(F, sim, s) {
     const u = F.boosted.get(sim.eid[s]);
-    return u !== undefined && u > sim.tick ? rules(sim).boost.mul : 1;
+    if (u === undefined || u <= sim.tick)
+        return 1;
+    const B = rules(sim).boost, tr = sim.d.constants.tickRate, left = (u - sim.tick) / tr, fade = B.fadeSeconds ?? 0;
+    const top = sim.etype[s] === sim.d.pilotType ? (B.footMul ?? B.mul) : B.mul; // the afterburner kick, then it eases off
+    return fade > 0 && left < fade ? 1 + (top - 1) * (left / fade) : top;
 }
 exports.boostMul = boostMul;
 /** Is slot o (an entity of a team) inside an active cloak field of its own team? */

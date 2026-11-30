@@ -6335,7 +6335,7 @@ function assemble(now, frameDt) {
         // designer playtest 15 Nov 21:36: a boosting vehicle shows it: afterburner glow and a hot exhaust trail behind the hull
         {
             const bst = views[views.length - 1]?.boosts?.get(eb.id);
-            if (bst && bst.boosting && kind !== "gunship") { // Frontline: the gunship has no afterburner at the tail
+            if (((bst && bst.boosting) || (flPadBoost.size !== 0 && flPadBoost.has(eb.id))) && kind !== "gunship") { // (designer 29 Nov: a lane pad's afterburner too) // Frontline: the gunship has no afterburner at the tail
                 const r = cd.tRadius[t], bx = x - Math.cos(yaw) * r * 0.95, bz = z - Math.sin(yaw) * r * 0.95, by = y + liftY + r * 0.35;
                 fx.muzzle(bx, by, bz, [1, 0.6, 0.25], 0.9 + 0.3 * Math.sin(now / 37 + eb.id), 0.05);
                 fx.dot(bx - Math.cos(yaw) * 1.2, by, bz - Math.sin(yaw) * 1.2, 0.7, [0.5, 0.8, 1], 0.6);
@@ -12250,8 +12250,12 @@ const OBJ_COL = [[0.3, 0.85, 1], [1, 0.36, 0.26], [0.82, 0.82, 0.76]];
 const objStats = { drawn: 0, beams: 0, shells: 0, fields: 0, faint: 0 };
 const mortarAim = new Map();
 const CLOAK_KEY = "KeyY";
+const flPadBoost = new Set();
 function flObjSeen(o) {
     flObjNow = o;
+    flPadBoost.clear();
+    for (const id of o?.boosted ?? [])
+        flPadBoost.add(id);
     flTitanIds.clear();
     for (const id of o?.titans ?? [])
         flTitanIds.add(id);
@@ -12416,8 +12420,9 @@ function onObjEffect(e) {
             snd.sting(ours ? "threat" : "threat");
             break;
         case 8: // boost pad
-            if (e.c === myVehicleId())
-                notify("LANE BOOST · +50% speed for 8 s", "info");
+            if (e.c === myVehicleId()) {
+                notify("AFTERBURNER · lane boost pad", "info");
+            }
             break;
     }
 }
@@ -14687,12 +14692,12 @@ function boostFrame(vehId, vt, driver) {
             boostHtml = "";
         }
         boostWas = undefined;
-        snd.boostLoop(false);
+        snd.boostLoop(!!driver && flPadBoost.has(vehId)); // designer 29 Nov: a lane pad's afterburner roars in any vehicle
         return;
     }
     const v = views[views.length - 1], B = (0, boost_hud_ts_1.boostView)(v?.boosts?.get(vehId)), ed = (0, boost_hud_ts_1.boostEdges)(boostWas, B);
     boostWas = B;
-    snd.boostLoop(!!B.boosting); // Frontline: the boost roar, held while boosting
+    snd.boostLoop(!!B.boosting || flPadBoost.has(vehId)); // Frontline: the boost roar, held while boosting (or on a lane pad's afterburner)
     const h = (0, boost_hud_ts_1.boostHud)(B);
     if (h.html !== boostHtml) {
         $("boostRow").innerHTML = h.html;

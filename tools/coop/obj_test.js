@@ -44,7 +44,11 @@ check("a cloak charge makes a field, spends the charge", why === null && F.cloak
 const pad = F.pads[0], bu = sim.spawnUnit("lancer", pad.team, pad.x, pad.z, { crew: "none" }), bs = sim.idToSlot.get(bu);
 const sf0 = sim.speedFactor(bs);
 run(1);
-check("a friendly vehicle on its side's boost pad goes 1.5x faster for a while", Math.abs(sim.speedFactor(bs) / sf0 - 1.5) < 1e-6, [sf0, sim.speedFactor(bs)]);
+check("a friendly vehicle on its side's boost pad gets the afterburner kick (1.9x)", Math.abs(sim.speedFactor(bs) / sf0 - 1.9) < 1e-6, [sf0, sim.speedFactor(bs)]);
+const OBm = (s) => OB.boostMul(F, sim, s);
+sim.x[bs] = pad.x + 200; run(4);
+const mid = OBm(bs); run(2);
+check("then it eases off and ends", mid > 1 && mid < 1.9 && OBm(bs) === 1, [mid, OBm(bs)]);
 // Titan
 const T = F.objs.findIndex((o) => o.kind === "titan"), to = F.objs[T];
 F.titans = []; to.owner = 1; to.by = 1; to.prog = to.need; to.cool = 0; to.charge = data.raw ? 0 : 0; to.charge = 89;
