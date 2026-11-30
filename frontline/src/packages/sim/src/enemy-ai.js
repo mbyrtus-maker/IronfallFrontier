@@ -55,6 +55,7 @@ exports.aiRules = aiRules;
 //   retreat a combat unit below retreatHullFraction of its hull, away from its Core, gets a retreat order (to the Core);
 //           at home it is not sent out again (it stays as home guard; vehicles are repaired only by pilot torches today).
 const transport_ts_1 = require("./transport.js");
+const s15_ts_1 = require("./s15.js");
 const data_ts_1 = require("./data.js");
 const points_ts_1 = require("./points.js");
 const calls_ts_1 = require("./calls.js");
@@ -1887,6 +1888,11 @@ class EnemyAi {
             }
             if (sim.ordType[s] !== ORD_NONE || sim.ord.ext.has(sim.eid[s]))
                 continue;
+            if (sim.s15 !== null && sim.s15.rearming.has(sim.eid[s]))
+                continue; // out of rounds: it flies to a pad first (s15.ts)
+            const am = sim.s15 !== null ? sim.s15.ammo.get(sim.eid[s]) : undefined;
+            if (am && am.some((v, m) => v >= 0 && v < d.wAmmo[sim.mWeapon[s * data_ts_1.MAX_MOUNTS + m]] - 1e-6) && (0, s15_ts_1.atPad)(sim, s))
+                continue; // still loading at the pad: it leaves when full
             let best = -1, bk = Infinity;
             for (let o = 0; o < sim.hi; o++) {
                 if (!sim.alive[o] || sim.hp[o] <= 0 || sim.team[o] === team || !M.inMatch(sim.team[o]) || d.tStructure[sim.etype[o]] || d.tAir[sim.etype[o]] || taken.has(o))
@@ -1898,6 +1904,27 @@ class EnemyAi {
                 if (k < bk) {
                     bk = k;
                     best = o;
+                }
+            }
+            if (best < 0 && sim.lanes) {
+                // designer 30 Nov ("why do the AI commanders hold back their Wasps?"): in Frontline the base is far from the
+                // lanes, so nothing was ever within the strike radius and they sat at the pad. Strike the nearest detected
+                // enemy ground unit anywhere; with none in sight, sweep a lane toward the enemy (each aircraft its own lane).
+                for (let o = 0; o < sim.hi; o++) {
+                    if (!sim.alive[o] || sim.hp[o] <= 0 || sim.team[o] === team || !M.inMatch(sim.team[o]) || d.tStructure[sim.etype[o]] || d.tAir[sim.etype[o]] || taken.has(o))
+                        continue;
+                    if (!sim.detected(o, team))
+                        continue;
+                    const dd = dist2(sim, s, sim.x[o], sim.z[o]);
+                    if (dd < bk) {
+                        bk = dd;
+                        best = o;
+                    }
+                }
+                if (best < 0) {
+                    const n = sim.lanes.rules.paths.length, lane = (sim.eid[s] + (sim.tick / 1800 | 0)) % n;
+                    sim.queueOrder(next, [sim.eid[s]], { type: "attackMove", waypoints: sim.lanes.path(team, lane).map(([x, z]) => [x, z]) }, team);
+                    continue;
                 }
             }
             if (best >= 0) {
