@@ -7,6 +7,7 @@ const sc = req("packages/sim/fixtures/scenarios/frontline.json"), map = req("pac
 const check = (k, ok, v) => console.log(`CHECK ${ok ? "PASS" : "FAIL"} ${k}${v !== undefined ? " " + JSON.stringify(v) : ""}`);
 const sim = S.createScenarioSim(data, sc, map, { seed: 7, difficulty: "normal", players: 1 });
 const tr = sim.d.constants.tickRate, F = sim.fkit, G = F.R.grades;
+F.bots.shop = () => {}; // (the bots buying grades would spend it)
 for (let k = 0; k < 60 * tr; k++) sim.step();
 const bots = F.bots.bots.map((b) => b.r.player);
 const cr = bots.map((p) => F.creditsOf(p));

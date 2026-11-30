@@ -56,6 +56,7 @@ const pathfinding_ts_1 = require("./pathfinding.js");
 const transport_ts_1 = require("./transport.js");
 const progression_ts_1 = require("./progression.js");
 const pilotkit_ts_1 = require("./pilotkit.js");
+const flobj_ts_1 = require("./flobj.js");
 const stealth_ts_1 = require("./stealth.js");
 const coop_ts_1 = require("./coop.js");
 const env_ts_1 = require("./env.js");
@@ -6888,6 +6889,17 @@ class Sim {
      * (x, z), BOTH sides (fullFriendlyFire; friendly hits use constants.friendlyFire like any shot of that type: explosive
      * 100%). Same pipeline as a shot (damage matrix, shields, critical window / ejection, kills). Returns the entities hit.
      */
+    /** callArea, enemies of team only (Frontline objectives). */
+    callAreaTeam(x, z, r, damage, dtype, team, pilotId) {
+        this.areaSkipTeam = team;
+        try {
+            return this.callArea(x, z, r, damage, dtype, team, pilotId);
+        }
+        finally {
+            this.areaSkipTeam = -1;
+        }
+    }
+    areaSkipTeam = -1;
     callArea(x, z, r, damage, dtype, team, pilotId) {
         const d = this.d, dt = data_ts_1.DAMAGE_TYPES.indexOf(dtype);
         let w = -1;
@@ -6903,7 +6915,7 @@ class Sim {
         this.hitShooter = 0;
         this.hitPilot = pilotId;
         for (let s = 0; s < this.hi; s++) {
-            if (!this.alive[s] || this.hp[s] <= 0)
+            if (!this.alive[s] || this.hp[s] <= 0 || this.team[s] === this.areaSkipTeam)
                 continue;
             const rad = d.tRadius[this.etype[s]], dx = this.x[s] - x, dz = this.z[s] - z, lim = r + rad;
             if (dx * dx + dz * dz > lim * lim)
@@ -7396,6 +7408,8 @@ class Sim {
                             continue;
                         sig *= (0, pilotkit_ts_1.pilotSignatureMultiplier)(this, o); // doc 14: crouched / cloaked pilot (pilotkit.ts hook)
                     }
+                    if (this.fkit && this.fkit.cloaks.length !== 0 && d2 > this.fkit.R.cloakReveal2 && (0, flobj_ts_1.cloaked)(this.fkit, this, o))
+                        continue; // designer 29 Nov: inside its team's cloaking field (Frontline objective)
                     sig *= (0, stealth_ts_1.stealthSigMul)(this, o); // w2f: jetpack burn x2, bike cloak (stealth.ts)
                     const low = this.lowRules !== null && this.lowFly[o] === 1 && this.lowNow(o);
                     if (low)
@@ -7739,6 +7753,8 @@ class Sim {
             f *= this.bfx.speedMul(this, s); // fix-qa2: Tech Lab faster harvesters
         if (this.relief !== null)
             f *= this.slopeFactor(s); // T1: climbing slows
+        if (this.fkit && this.fkit.boosted.size !== 0)
+            f *= (0, flobj_ts_1.boostMul)(this.fkit, this, s); // designer 29 Nov: Frontline lane boost pads
         return f;
     }
     /** Wave 2 D: a terrain layer or a weather schedule is present (env.ts); false keeps every rule as before. */

@@ -458,7 +458,9 @@ function scatterProps() {
     const push = (k, x, y, z, yaw, scale, tilt = 0) => { const a = L[k], o = a.length; a.length += render_ts_1.INST_FLOATS; a.fill(0, o); a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = yaw; a[o + 4] = tilt; a[o + 7] = scale; };
     const wet = (x, z) => { const t = (0, c6_ts_5.layerTypeAt)(TLAYER, x, z); return t === "lava" || t === "liquid"; }; // G1: nothing stands in lava or a lake
     const clear0 = (x, z, m = 1) => Math.hypot(x - BASE.x, z - BASE.z) > 110 * m && Math.hypot(x - ENEMY_BASE.x, z - ENEMY_BASE.z) > 110 * m && Math.hypot(x - FRONT.x, z - FRONT.z) > 90 * m;
-    const clear = (x, z, m = 1) => clear0(x, z, m) && !wet(x, z);
+    const OBJ = data.constants.frontline?.objectives, objSpots = OBJ ? [...OBJ.list.map((o) => [o.x, o.z, 48]), ...(OBJ.boost?.pads ?? []).map(([x, z]) => [x, z, 16])] : [];
+    const offObj = (x, z) => objSpots.every(([ox, oz, r]) => (x - ox) ** 2 + (z - oz) ** 2 > r * r); // designer 29 Nov: the map objectives stand in clearings
+    const clear = (x, z, m = 1) => clear0(x, z, m) && !wet(x, z) && offObj(x, z);
     for (let i = 0; i < 1400; i++) {
         const x = rnd() * MAP_SIZE, z = rnd() * MAP_SIZE;
         if (!clear(x, z))
@@ -950,6 +952,7 @@ function onWorkerMsg(ev) {
             flWaveNow = m.fl?.wave ?? null;
             flBotsNow = m.fl?.bots ?? [];
             flEconSeen(m.fl?.econ ?? null);
+            flObjSeen(m.fl?.obj ?? null);
             flSquadNotice();
             flDownedEnts = new Set(flBotsNow.filter((q) => q[5] === "downed" && q[7]).map((q) => q[7])); // + downed human squadmates (flDownedFrame)
             onSnap(m);
@@ -961,6 +964,12 @@ function onWorkerMsg(ev) {
         case "flTalk": // designer 29 Nov: a player's taunt (my own is already in the feed)
             if (m.from !== pilotId)
                 notify(`${(playerName(m.from) || "PILOT").toUpperCase()} → ${m.to === pilotId ? "YOU" : (botNameOf(m.to) ?? (playerName(m.to) || "PILOT")).toUpperCase()}: “${esc(m.text)}”`, "talk");
+            break;
+        case "flCloakRes":
+            if (m.reason) {
+                notify(m.reason === "noCharges" ? "NO CLOAK CHARGES · hold the Cloak Generator to earn them" : `CLOAK · ${m.reason}`, "warn");
+                snd.ui("error");
+            }
             break;
         case "flBuyRes": { // designer 29 Nov: a grade bought (or why not)
             const R = { credits: "not enough credits", maxGrade: "already Grade 5", notAtCore: "go to your Command Core to upgrade", noPilot: "no pilot", badType: "not a vehicle" };
@@ -3498,6 +3507,10 @@ const crouchHeld = () => keys.has("KeyC") || (scoped && kit === 1 && onFoot() &&
 function fpKey(code) {
     if (isFrontline() && tauntKey(code))
         return; // designer 29 Nov: taunts
+    if (isFrontline() && code === CLOAK_KEY) { // designer 29 Nov: a cloaking field (the team's objective charges)
+        send({ t: "flCloak" });
+        return;
+    }
     const digit = code.startsWith("Digit") ? Number(code.slice(5)) : 0;
     // C7b item 6: with the heavy weapon pod armed the number keys choose its weapon
     if (armedCall && digit > 0 && podChoices().length > 1 && digit <= podChoices().length) {
@@ -6171,7 +6184,7 @@ function assemble(now, frameDt) {
             continue; // true first person: the player's own body is not drawn
         if (radarBlips.has(eb.id))
             continue; // C7b item 4: a radar-only contact is a blip (stealthFrame), not a model
-        const kind = kindOfType[t];
+        const kind = flTitanIds.size && flTitanIds.has(eb.id) ? "titan" : kindOfType[t]; // designer 29 Nov: the Titan (a Strider)
         if (kind === "gunship") { // Frontline: the wing engines tilt from aft (cruise) to straight down (hover) as it slows; the plumes follow
             const sf = Math.min(1, Math.hypot(vx, vz) / ((cd.tSpeed[t] || 80) * 0.6)), want = (Math.PI / 2) * (1 - sf);
             let th = gsTilt.get(eb.id) ?? want;
@@ -6220,7 +6233,7 @@ function assemble(now, frameDt) {
         // An empty crewed vehicle (nobody aboard: abandoned, sniped, ejected from) is drawn dark in the neutral colour.
         const empty = crewable(t) && eb.crew === 0;
         // C6: a cloaked squadmate (CLOAK events of the own team) is drawn faint: neutral grey with a shimmer
-        const faint = cloakedBodies.has(eb.id);
+        const faint = cloakedBodies.has(eb.id) || (flObjNow !== null && flObjNow.fields.length !== 0 && inOwnField(eb));
         if (faint) {
             cloakedDrawn++;
             fx.dot(x, y + 1.0 + 0.3 * Math.sin(now / 90 + eb.id), z, 0.9, [0.55, 0.85, 1], 0.1);
@@ -6932,6 +6945,8 @@ function assemble(now, frameDt) {
     ringCount = nr;
     flCallMeshes(now, B, rt);
     flDropMeshes(now, rt); // designer 21 Nov: the Core's drop pod rockets and pods
+    if (isFrontline())
+        flObjMeshes(now); // designer 29 Nov: map objectives
     if (cine)
         cineMeshes(now);
     turretLasersDrawn = 0;
@@ -7763,6 +7778,7 @@ function drawMinimap() {
             L.points.forEach(([x, z], i) => (i ? g.lineTo(x * k, z * k) : g.moveTo(x * k, z * k)));
             g.stroke();
         }
+        flObjMinimap(g, k); // designer 29 Nov: the map objectives and boost pads
     }
     // resource fields: ore a cluster of amber diamonds, gas a green vent ring (as in the command view)
     mmStats.fields = 0;
@@ -8267,6 +8283,7 @@ function updateTags(now) {
     declutterTags(); // C8 (QA4 bug 22)
     flMapTags(); // Frontline 4b: lane and ping labels, never decluttered away
     flBotTags(); // 4c: the AI pilots' names
+    flObjTags(); // designer 29 Nov: the map objectives
     for (let i = tagN; i < tagPool.length; i++)
         tagPool[i].style.display = "none";
 }
@@ -11842,6 +11859,10 @@ function onCallEffect(e) {
         flPilotKill(e);
         return;
     }
+    if (isFrontline() && sub === 15) { // designer 29 Nov: a map objective event
+        onObjEffect(e);
+        return;
+    }
     if (isFrontline() && sub === 13) { // a bounty claimed
         if (e.a === pilotId)
             notify(`BOUNTY CLAIMED · +₵${e.d} for ${botNameOf(e.b) ?? playerName(e.b)}`, "good");
@@ -12214,6 +12235,272 @@ function flDropResult(reason) {
     snd.ui("error");
 }
 /** The rockets and pods in flight: up out of the silo (faster and faster, gone into the sky), then down at the spot. */
+/**
+ * Designer 29 Nov: the neutral map objectives (sim flobj.ts): their meshes, capture rings and labels, the orbital laser,
+ * the mortar's shells, cloaking fields, the Titan, the boost pads, the HUD strip and the minimap marks.
+ */
+let flObjNow = null;
+const flTitanIds = new Set();
+const flObjFx = []; // {k: warn | beam | shell | cloak, x, z, sx, sz, t0, dur, team}
+const OBJ_NAME = { laser: "ORBITAL UPLINK", titan: "TITAN BAY", mortar: "MORTAR EMPLACEMENT", cloak: "CLOAK GENERATOR" };
+const OBJ_ICON = { laser: "⌖", titan: "♜", mortar: "✸", cloak: "◌" };
+const OBJ_COL = [[0.3, 0.85, 1], [1, 0.36, 0.26], [0.82, 0.82, 0.76]];
+const objStats = { drawn: 0, beams: 0, shells: 0, fields: 0, faint: 0 };
+const mortarAim = new Map();
+const CLOAK_KEY = "KeyY";
+function flObjSeen(o) {
+    flObjNow = o;
+    flTitanIds.clear();
+    for (const id of o?.titans ?? [])
+        flTitanIds.add(id);
+    flObjHud();
+}
+function objTeamCol(owner, contested, now) {
+    if (contested)
+        return Math.sin(now / 90) > 0 ? [1, 1, 1] : [1, 0.75, 0.2];
+    return OBJ_COL[owner < 0 ? 2 : owner === 0 ? 0 : 1];
+}
+/** Is entity e (own team) inside one of its team's live cloaking fields? */
+function inOwnField(e) {
+    const F = flObjNow?.fields;
+    if (!F || !F.length || e.team !== 0)
+        return false;
+    for (const [x, z, r, team] of F)
+        if (team === 0 && (e.x - x) ** 2 + (e.z - z) ** 2 <= r * r)
+            return true;
+    return false;
+}
+function flObjMeshes(now) {
+    objStats.drawn = 0;
+    const O = flObjNow;
+    if (O) {
+        for (let i = 0; i < O.o.length; i++) {
+            const [kind, owner, prog, by, cont, charge, x, z] = O.o[i], gy = (0, terrain_gen_ts_1.sampleHeight)(hm, x, z), team = owner < 0 ? 2 : teamIndex(owner);
+            if (kind === "laser")
+                flInstT("objlaser", x, gy, z, 0, now / 1000 * 0.35, team);
+            else if (kind === "cloak")
+                flInstT("objcloak", x, gy, z, 0.5, 0.5, team);
+            else if (kind === "mortar")
+                flInstT("objmortar", x, gy, z, 0.8, mortarAim.get(i) ?? 0.8, team);
+            else if (kind === "titan") { // the bay: a revetment; the dormant Titan crouched in it until it stands up
+                flInstT("objmortar", x, gy, z, 2.3, 2.3, team, 1.45);
+                if (!O.titans.length)
+                    flInstT("titan", x, gy - 6.5 + 2.5 * Math.min(1, charge / 100), z, -2.36, -2.36, team);
+            }
+            objStats.drawn++;
+            // the capture ring: dots round the edge in the owner's colour (white / amber flashing: contested)
+            if (Math.hypot(x - eye[0], z - eye[2]) < 700) {
+                const r = kind === "mortar" ? 24 : 28, c = objTeamCol(owner, cont, now), n = 36, spin = now / 4000;
+                for (let k = 0; k < n; k++) {
+                    const a = spin + k / n * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+                    fx.dot(px, (0, terrain_gen_ts_1.sampleHeight)(hm, px, pz) + 0.35, pz, 0.32, c, 0.75);
+                }
+                if (owner !== by && by >= 0 && prog > 0) { // capture progress: an arc in the capturing side's colour
+                    const cc = OBJ_COL[by === 0 ? 0 : 1], m = Math.round(n * prog / 100);
+                    for (let k = 0; k < m; k++) {
+                        const a = -Math.PI / 2 + k / n * Math.PI * 2, px = x + Math.cos(a) * (r - 1.2), pz = z + Math.sin(a) * (r - 1.2);
+                        fx.dot(px, (0, terrain_gen_ts_1.sampleHeight)(hm, px, pz) + 0.4, pz, 0.42, cc, 0.95);
+                    }
+                }
+            }
+        }
+        for (const [x, z, team, yaw] of O.pads ?? [])
+            flInstT("objboost", x, (0, terrain_gen_ts_1.sampleHeight)(hm, x, z) + 0.02, z, yaw, yaw, teamIndex(team));
+        objStats.fields = 0;
+        for (const [x, z, r, team] of O.fields ?? []) { // a cloaking field: a faint shimmering dome
+            if (team !== 0)
+                continue; // (the enemy's is invisible)
+            objStats.fields++;
+            const gy = (0, terrain_gen_ts_1.sampleHeight)(hm, x, z);
+            for (let k = 0; k < 28; k++) {
+                const a = k / 28 * Math.PI * 2 + now / 3000, el = (k % 4) / 4 * 1.2;
+                fx.dot(x + Math.cos(a) * r * Math.cos(el), gy + Math.sin(el) * r * 0.6 + 0.5, z + Math.sin(a) * r * Math.cos(el), 0.5, [0.62, 0.5, 1], 0.18);
+            }
+        }
+    }
+    // the laser's aim (a red ring closing in) and its beam; the mortar's shells in flight
+    for (let i = flObjFx.length - 1; i >= 0; i--) {
+        const f = flObjFx[i], k = (now - f.t0) / f.dur;
+        if (k >= 1) {
+            flObjFx.splice(i, 1);
+            continue;
+        }
+        const gy = (0, terrain_gen_ts_1.sampleHeight)(hm, f.x, f.z);
+        if (f.k === "warn") {
+            const r = 22 * (1 - k) + 6, n = 24, c = [1, 0.25, 0.15];
+            for (let q = 0; q < n; q++) {
+                const a = q / n * Math.PI * 2 + now / 300;
+                fx.dot(f.x + Math.cos(a) * r, gy + 0.5, f.z + Math.sin(a) * r, 0.45, c, 0.9);
+            }
+            for (let h = 0; h < 40; h++) // the targeting line from orbit, faint
+                fx.dot(f.x, gy + h * 8, f.z, 0.25 + k * 0.4, c, 0.15 + 0.35 * k);
+        }
+        else if (f.k === "beam") {
+            objStats.beams++;
+            const w = 3.2 * (1 - k * 0.7);
+            for (let h = 0; h < 60; h++) {
+                fx.dot(f.x, gy + h * 6, f.z, w, [1, 0.55, 0.3], 0.9 * (1 - k));
+                fx.dot(f.x, gy + h * 6, f.z, w * 0.45, [1, 1, 0.92], 1 - k);
+            }
+            if (Math.random() < 0.5)
+                fx.dot(f.x + (Math.random() - 0.5) * 8, gy + Math.random() * 3, f.z + (Math.random() - 0.5) * 8, 2.4, [1, 0.6, 0.25], 0.8);
+        }
+        else if (f.k === "shell") {
+            objStats.shells++;
+            const sy = (0, terrain_gen_ts_1.sampleHeight)(hm, f.sx, f.sz) + 8, ty = gy, apex = 90 + Math.hypot(f.x - f.sx, f.z - f.sz) * 0.25;
+            const px = f.sx + (f.x - f.sx) * k, pz = f.sz + (f.z - f.sz) * k, py = sy + (ty - sy) * k + 4 * apex * k * (1 - k);
+            fx.dot(px, py, pz, 0.7, [1, 0.8, 0.45], 1);
+            fx.dot(px, py, pz, 1.6, [1, 0.55, 0.25], 0.25);
+        }
+    }
+}
+/** flInst with a separate turret yaw (part 1) and a scale. */
+function flInstT(kind, x, y, z, yaw, turret, team, scale = 1) {
+    const kb = kindBuf.get(kind);
+    if (!kb)
+        return;
+    kb.a = grow(kb.a, (kb.n + 1) * render_ts_1.INST_FLOATS);
+    putInst(kb.a, kb.n * render_ts_1.INST_FLOATS, x, y, z, yaw, turret, team, 0, scale, 0, 0);
+    kb.n++;
+}
+/** CALL_EFFECT sub 15 (flobj.ts OE_*): a = objective index, b = team, c = extra, d = event, v1 v2 = where. */
+function onObjEffect(e) {
+    const now = performance.now(), O = flObjNow?.o, ob = O && e.a >= 0 ? O[e.a] : null, name = ob ? OBJ_NAME[ob[0]] : "OBJECTIVE", ours = e.team === 0;
+    const y = (0, terrain_gen_ts_1.sampleHeight)(hm, e.v1, e.v2);
+    switch (e.d) {
+        case 0: // captured
+            notify(ours ? `${name} CAPTURED${e.c ? ` · +₵${flObjPay()} each` : ""}` : `THE HEGEMONY TOOK THE ${name}`, ours ? "good" : "bad");
+            snd.ui(ours ? "confirm" : "error");
+            break;
+        case 7: // lost: back to neutral
+            notify(ours ? `${name} LOST · it is neutral again` : `HEGEMONY ${name} NEUTRALISED`, ours ? "bad" : "good");
+            break;
+        case 1: { // laser aim
+            flObjFx.push({ k: "warn", x: e.v1, z: e.v2, t0: now, dur: Math.max(500, e.c * 100), team: e.team });
+            const me = bodyRender;
+            if (!ours && me && Math.hypot(me.x - e.v1, me.z - e.v2) < 60) {
+                notify("ORBITAL LASER LOCKING ON · MOVE!", "bad");
+                snd.ui("error");
+            }
+            break;
+        }
+        case 2: // laser fire
+            flObjFx.push({ k: "beam", x: e.v1, z: e.v2, t0: now, dur: 1100, team: e.team });
+            fx.explosion(e.v1, y, e.v2, 7, 3);
+            snd.callImpact([e.v1, y, e.v2]);
+            break;
+        case 3: { // mortar fired
+            if (ob) {
+                const sx = ob[6], sz = ob[7];
+                mortarAim.set(e.a, Math.atan2(e.v2 - sz, e.v1 - sx));
+                flObjFx.push({ k: "shell", x: e.v1, z: e.v2, sx, sz, t0: now, dur: Math.max(300, e.c * 100), team: e.team });
+                const gy = (0, terrain_gen_ts_1.sampleHeight)(hm, sx, sz);
+                fx.explosion(sx, gy + 8, sz, 1.6, 3);
+            }
+            break;
+        }
+        case 4: // mortar shell lands
+            fx.explosion(e.v1, y, e.v2, 3.5, 3);
+            snd.callImpact([e.v1, y, e.v2]);
+            break;
+        case 5: // cloak field
+            if (ours) {
+                notify(`CLOAKING FIELD UP · ${e.c} s · friends inside are hidden beyond 25 m`, "good");
+                snd.ui("confirm");
+            }
+            break;
+        case 6: // the Titan stands up
+            notify(ours ? "TITAN ONLINE · it waits at the bay for a pilot (F to board)" : "WARNING · THE HEGEMONY HAS A TITAN", ours ? "good" : "bad");
+            snd.sting(ours ? "threat" : "threat");
+            break;
+        case 8: // boost pad
+            if (e.c === myVehicleId())
+                notify("LANE BOOST · +50% speed for 8 s", "info");
+            break;
+    }
+}
+function flObjPay() { return flEconNow ? 150 : 0; }
+function myVehicleId() { const b = bodyRender; return b ? b.id : 0; }
+/** The HUD strip under the minimap: the four objectives (owner, capture, timers) and the cloak charges (Y). */
+let flObjHudKey = "";
+function flObjHud() {
+    const O = flObjNow;
+    let el = $("objBar");
+    if (!O || !isFrontline()) {
+        if (el)
+            el.style.display = "none";
+        return;
+    }
+    if (!el) {
+        el = document.createElement("div");
+        el.id = "objBar";
+        $("mmWrap").after(el);
+    }
+    el.style.display = "";
+    const chips = O.o.map(([kind, owner, prog, by, cont, charge]) => {
+        const cls = cont ? "ct" : owner === 0 ? "us" : owner === 1 ? "them" : "nt";
+        const extra = kind === "titan" && owner >= 0 ? (O.titans.length ? " · UP" : ` · ${charge}%`) : kind === "laser" && owner >= 0 ? ` · ${charge}s` : owner < 0 && prog > 0 ? ` · ${prog}%` : "";
+        return `<span class="oc ${cls}" title="${OBJ_NAME[kind]}">${OBJ_ICON[kind]}${extra}</span>`;
+    }).join("");
+    const ch = O.cloak?.[0] ?? 0;
+    const html = `${chips}<span class="ocl${ch ? " on" : ""}"><b>Y</b> cloak ×${ch}</span>`;
+    if (html !== flObjHudKey) {
+        el.innerHTML = html;
+        flObjHudKey = html;
+    }
+}
+function flObjTags() {
+    const O = flObjNow;
+    if (!O)
+        return;
+    const me = bodyRender;
+    for (const [kind, owner, prog, by, cont, charge, x, z] of O.o) {
+        const gy = (0, terrain_gen_ts_1.sampleHeight)(hm, x, z), near = me && Math.hypot(me.x - x, me.z - z) < (kind === "mortar" ? 24 : 28);
+        const who = owner === 0 ? "YOURS" : owner === 1 ? "HEGEMONY" : "NEUTRAL";
+        let st = cont ? "CONTESTED" : owner !== by && by >= 0 && prog > 0 ? `${by === 0 ? "CAPTURING" : "ENEMY CAPTURING"} ${prog}%` : who;
+        if (kind === "titan" && owner >= 0 && !cont)
+            st += O.titans.length ? " · Titan up" : ` · Titan ${charge}%`;
+        tag(x, gy + (kind === "laser" ? 19 : kind === "cloak" ? 15 : 11), z, `<b>${OBJ_ICON[kind]} ${OBJ_NAME[kind]}</b> · ${st}${near && owner !== 0 && !cont ? " · <i>hold the ring</i>" : ""}`, `pingTag flObj ${owner === 0 ? "us" : owner === 1 ? "them" : "nt"}`);
+    }
+}
+/** The minimap: a ring per objective in the owner's colour with its icon; boost pads as chevrons. */
+function flObjMinimap(g, k) {
+    const O = flObjNow;
+    if (!O)
+        return;
+    g.font = "bold 11px sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    for (const [kind, owner, prog, by, cont, , x, z] of O.o) {
+        const px = x * k, pz = z * k, col = cont ? "#ffd166" : owner === 0 ? "#4fd8ff" : owner === 1 ? "#ff5a42" : "#d8d4c4";
+        g.beginPath();
+        g.arc(px, pz, 7, 0, Math.PI * 2);
+        g.fillStyle = "rgba(10,14,18,0.75)";
+        g.fill();
+        g.lineWidth = 2;
+        g.strokeStyle = col;
+        g.stroke();
+        g.fillStyle = col;
+        g.fillText(OBJ_ICON[kind], px, pz + 0.5);
+    }
+    for (const [x, z, team, yaw] of O.pads ?? []) {
+        const px = x * k, pz = z * k;
+        g.save();
+        g.translate(px, pz);
+        g.rotate(yaw);
+        g.strokeStyle = team === 0 ? "#4fd8ff" : "#ff5a42";
+        g.lineWidth = 1.6;
+        g.beginPath();
+        g.moveTo(-3, -3);
+        g.lineTo(1, 0);
+        g.lineTo(-3, 3);
+        g.moveTo(1, -3);
+        g.lineTo(5, 0);
+        g.lineTo(1, 3);
+        g.stroke();
+        g.restore();
+    }
+}
 /**
  * The own drop pod's camera (designer 21 Nov): from the ground beside the silo looking up as the rocket climbs out of
  * sight, then beside the pod as it falls on the chosen spot, low at the end for the touchdown. Null: no own drop.
@@ -13785,6 +14072,8 @@ G.__ironfall = {
     terrainLod(on) { R.terrainLod = !!on; return R.terrainLod; },
     cullStats() { return { terrainLod: [...R.terrainLodN], terrainCulled: R.terrainCulled, terrainChunks: R.terrainChunks?.length ?? 0, ...bigStats }; },
     flEcon() { return flEconNow; },
+    flObj() { return { now: flObjNow, stats: { ...objStats }, fx: flObjFx.map((f) => [f.k, Math.round(f.x), Math.round(f.z)]) }; },
+    flTestObj(i, team, extra) { send({ t: "flTestObj", i, team, ...(extra ?? {}) }); },
     flTestGrade(team, type, g) { send({ t: "flTestGrade", team, type, g }); },
     upStats() { return { ...upStats, vg: [...flVgAll] }; },
     flTestKill(name, died) { const q = flBotsNow.find((r) => r[1] === name); if (!q) return null; flPilotKill(died ? { a: q[0], b: pilotId } : { a: pilotId, b: q[0] }); return q[0]; }, // test aid: trash talk / taunts

@@ -12,7 +12,7 @@ for (let k = 0; k < 120 * tr && !b; k++) { sim.step(); if (k % 20 === 0) b = F.b
 const pid = b.pid, s = sim.idToSlot.get(sim.pilots.get(pid).entity);
 sim.x[s] = 2250; sim.z[s] = 760; b.r = { ...b.r, kit: { ...b.r.kit, calls: ["reinforcements"] } };
 const cst = sim.callState(); cst.caller(pid).loadout = [R.ids.indexOf("reinforcements")];
-const x = 2270, z = 780, count = (t) => { let n = 0; for (let o = 0; o < sim.hi; o++) if (sim.alive[o] && sim.team[o] === 1 && sim.d.typeIds[sim.etype[o]] === t) n++; return n; };
+const x = 2270, z = 780, count = (t) => { let n = 0; for (let o = 0; o < sim.hi; o++) if (sim.alive[o] && sim.team[o] === 1 && sim.d.typeIds[sim.etype[o]] === t && Math.hypot(sim.x[o] - x, sim.z[o] - z) < 45) n++; return n; };
 const before = { tr: count("trooper-squad") + count("trooper"), l: count("lancer"), d: count("dart") };
 console.log("refusal", sim.callRefusal(pid, R.ids.indexOf("reinforcements"), 1));
 sim.queueCall(sim.tick + 1, pid, "reinforcements", x, z, 1);

@@ -1,4 +1,5 @@
 "use strict";
+const flobj_ts_1 = require("../../sim/src/flobj.js");
 Object.defineProperty(exports, "__esModule", { value: true });
 // Sim worker (host side). Runs the authoritative sim at the data's tick rate with a fixed-step accumulator,
 // applies the page's pilot control, crew / production actions and orders as tick-stamped inputs, and posts one
@@ -249,6 +250,12 @@ function guestMsg(slot, m) {
             break;
         case "flTaunt": // designer 29 Nov: a guest's taunt, to every player
             flTalkAll(s, g.pilotId, m.to, m.text);
+            break;
+        case "flCloak": // designer 29 Nov: a cloaking field (the team's objective charges)
+            if (s.fkit) {
+                const why = (0, flobj_ts_1.useCloak)(s.fkit, s, g.pilotId);
+                ctx.postMessage({ t: "gout", slot: g.slot, m: { t: "flCloakRes", reason: why } });
+            }
             break;
         case "flBuy": // designer 29 Nov: a grade bought at the Command Core (the guest's own credits)
             if (s.fkit) {
@@ -1029,6 +1036,19 @@ ctx.onmessage = (ev) => {
                 if (sim)
                     flTalkAll(sim, scen.pilotId, m.to, m.text);
                 break;
+            case "flCloak":
+                if (sim && sim.fkit)
+                    ctx.postMessage({ t: "flCloakRes", reason: (0, flobj_ts_1.useCloak)(sim.fkit, sim, scen.pilotId) });
+                break;
+            case "flTestObj": // test aid: hands an objective to a team (or a cloak charge, or the Titan charge)
+                if (sim && sim.fkit && sim.fkit.objs[m.i]) {
+                    const o = sim.fkit.objs[m.i];
+                    o.owner = m.team; o.by = m.team; o.prog = o.need;
+                    if (m.charge !== undefined) o.charge = m.charge;
+                    if (m.cloak !== undefined) sim.fkit.cloakCharges[m.team] = m.cloak;
+                    if (m.next !== undefined) o.next = sim.tick + m.next;
+                }
+                break;
             case "flTestGrade": // test aid: sets a team's vehicle grade
                 if (sim.fkit)
                     sim.fkit.vgrade.set(m.team * 1000 + sim.d.typeIds.indexOf(String(m.type)), m.g);
@@ -1162,7 +1182,8 @@ function flTalkAll(s, from, to, text) {
 function flSide(s, pilotId, slot = 0) {
     const me = s.pilots.get(pilotId), F = s.fkit, pl = me ? me.player : slot, tm = me ? me.team : (F.pteam.get(pl) ?? 0);
     const econ = F.R.grades ? { cr: F.creditsOf(pl), g: F.loadoutGrade(pl), vg: [...F.vgrade].filter(([k]) => Math.floor(k / 1000) === tm).map(([k, v]) => [k % 1000, v]), vgAll: [...F.vgrade], behind: F.behind[tm], streak: F.streak.get(pl) ?? 0, bounty: F.bountyOf(pl) } : null;
-    return { econ, drops: s.fkit.drops.map((q) => [q.pid, q.sx, q.sz, q.x, q.z, q.launch, q.land]), pods: s.fkit.pods.map((q) => [q.x, q.z, q.team, q.left]), locks: flLocks(s, pilotId), pings: s.fkit.pingsOf(s, 0).map((q) => [Math.round(q.x), Math.round(q.z), q.kind, q.who, Math.ceil((q.until - s.tick) / s.d.constants.tickRate)]), wave: flWave(s), bots: s.fkit.bots ? s.fkit.bots.status(s).map((q) => [q.id, q.name, q.team, q.role, q.lane, q.state, q.mode, q.eid, q.hp, q.deaths, q.down, q.rev, q.trait]) : [] };
+    const obj = (0, flobj_ts_1.objHud)(s.fkit, s);
+    return { econ, obj, drops: s.fkit.drops.map((q) => [q.pid, q.sx, q.sz, q.x, q.z, q.launch, q.land]), pods: s.fkit.pods.map((q) => [q.x, q.z, q.team, q.left]), locks: flLocks(s, pilotId), pings: s.fkit.pingsOf(s, 0).map((q) => [Math.round(q.x), Math.round(q.z), q.kind, q.who, Math.ceil((q.until - s.tick) / s.d.constants.tickRate)]), wave: flWave(s), bots: s.fkit.bots ? s.fkit.bots.status(s).map((q) => [q.id, q.name, q.team, q.role, q.lane, q.state, q.mode, q.eid, q.hp, q.deaths, q.down, q.rev, q.trait]) : [] };
 }
 /** Frontline: the missile locks of the vehicle the player's pilot sits in (entity ids). */
 function flLocks(s, pilotId = scen.pilotId) {

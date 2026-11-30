@@ -4,6 +4,7 @@ exports.FKit = void 0;
 exports.fkitRules = fkitRules;
 const data_ts_1 = require("./data.js");
 const events_ts_1 = require("./events.js");
+const flobj_ts_1 = require("./flobj.js");
 const flbots_ts_1 = require("./flbots.js");
 const MM = data_ts_1.MAX_MOUNTS;
 // Frontline stage 2: the pilot kit (design doc 4 "Player roles, loadouts and weapons").
@@ -76,7 +77,7 @@ function fkitRules(d) {
     const PF = F.pelletFalloff ?? {}, pellet = { full: PF.fullMetres ?? 20, minMul: PF.minMul ?? 0.4 };
     return { pellet, pace, swapSeconds: F.cellSwapSeconds ?? 1, spend, heli, lock, thirdW, jetEnergyMul: F.jetEnergyMul ?? 1, podNeed: F.podNeedFraction ?? 1, silo, roles, guns, grenades, armour, heal, cellShots, slot3, empty: F.slot3Empty ? wi(F.slot3Empty) : -1, calls: F.frontlineCalls ?? [], cells: F.heatCells ?? 4, small, hullMul, refillRadius: F.refillRadiusMetres ?? 40,
         refillTicks: Math.round((F.refillSeconds ?? 4) * d.constants.tickRate), defaultKit: F.defaultKit,
-        emptyRadius: F.aiEmptyVehicleRadiusMetres ?? 120, playerTagTicks: Math.round((F.playerVehicleTagSeconds ?? 45) * d.constants.tickRate), grades: F.grades ?? null };
+        emptyRadius: F.aiEmptyVehicleRadiusMetres ?? 120, playerTagTicks: Math.round((F.playerVehicleTagSeconds ?? 45) * d.constants.tickRate), cloakReveal2: (F.objectives?.cloak?.revealMetres ?? 25) ** 2, grades: F.grades ?? null };
 }
 /** Frontline: mOvh value of a laser locked by overheating until its cell is swapped. */
 exports.CELL_STUCK = 2 ** 30;
@@ -108,6 +109,15 @@ class FKit {
     pods = [];
     /** Reinforcement flights: {mule, x, z, team, until}. */
     reinf = [];
+    /** Designer 29 Nov: neutral map objectives (flobj.ts). */
+    objs = [];
+    pads = [];
+    cloaks = [];
+    boosted = new Map();
+    cloakCharges = [0, 0];
+    titans = [];
+    objDuty = [null, null];
+    objInited = false;
     constructor(sim) {
         this.sim = sim;
         this.R = fkitRules(sim.d);
@@ -675,8 +685,8 @@ class FKit {
     damageMul(sim, s) {
         if (sim.tCore && sim.tCore[sim.etype[s]] && sim.lanes && sim.lanes.phase(sim) >= 3)
             return this.R.pace.coreDamageMul; // 4d: sudden death
-        const a = this.armourOf(sim, s);
-        return a ? a.damageMul : 1;
+        const a = this.armourOf(sim, s), om = this.objs.length ? (0, flobj_ts_1.objDamageMul)(this, sim, s) : 1;
+        return a ? a.damageMul * om : om;
     }
     speedMul(sim, s) { const a = this.armourOf(sim, s); return a ? a.speedMul : 1; }
     jumpMul(sim, s) { const a = this.armourOf(sim, s); return a ? a.jumpMul : 1; }
@@ -871,6 +881,8 @@ class FKit {
                 const vs = sim.idToSlot.get(sp.vehicle);
                 if (vs !== undefined && !d.tStructure[sim.etype[vs]])
                     m *= 1 + G.vehicleDamagePerGrade * (this.vehicleGrade(sim.team[vs], sim.etype[vs]) - 1);
+                if (this.titans.length && this.titans.includes(sp.vehicle))
+                    m *= (0, flobj_ts_1.objRules)(sim).titan.damageDealtMul; // the Titan hits harder
             }
         }
         if (t === d.pilotType) {
@@ -972,7 +984,7 @@ class FKit {
     /** The vehicle AI pilot pid is heading for (its live claim), or undefined. */
     claimOf(sim, pid) { for (const [vid, c] of this.claims) if (c.pid === pid && c.until > sim.tick) return vid; return undefined; }
     playerTag(sim, vid) { this.ptag.set(vid, sim.tick + this.R.playerTagTicks); }
-    isPlayerTagged(sim, vid) { const t = this.ptag.get(vid); return t !== undefined && t > sim.tick; }
+    isPlayerTagged(sim, vid) { const t = this.ptag.get(vid); return (t !== undefined && t > sim.tick) || (this.titans.length !== 0 && this.titans.includes(vid)); }
     tagStep(sim) {
         for (const p of sim.pilots.values())
             if (p.player >= 0 && p.state === 0 && !sim.isBotPilot(p.id) && p.vehicle)
@@ -991,7 +1003,9 @@ class FKit {
             return false;
         if (d.tDriverSeat[t] < 0 || d.tStructure[t] || (ground && d.tAir[t]))
             return false;
-        if (this.isPlayerTagged(sim, vid) || this.homebound.has(vid) || (sim.dispatch && sim.dispatch.enRoute(vid) > 0))
+        if (this.titans.length && this.titans.includes(vid) && !sim.isBotPilot(pid))
+            return false; // the Titan: players and named AI pilots only
+        if ((this.ptag.get(vid) ?? 0) > sim.tick || this.homebound.has(vid) || (sim.dispatch && sim.dispatch.enRoute(vid) > 0))
             return false; // (a crew already sent to it keeps it)
         for (const f of this.ferry.values())
             if (f.mule === vid)
@@ -1025,6 +1039,8 @@ class FKit {
         if (sim.tick % 10 === 0)
             this.tagStep(sim);
         this.econStep(sim);
+        if (sim.lanes)
+            (0, flobj_ts_1.objStep)(this, sim);
         if (this.bots)
             this.bots.step(sim); // Frontline 4c: the AI pilots' brains
         if (sim.tick % (5 * sim.d.constants.tickRate) === 0)

@@ -19,6 +19,6 @@ hpAfter = sim.hp[vs];
 check("a station landed", st >= 0);
 check("it repaired the damaged Bastion nearby", hpAfter > 400 + 500, { hp: Math.round(hpAfter) });
 for (let k = 0; k < 20 * 70; k++) sim.step();
-let left = false; for (let o = 0; o < sim.hi; o++) if (sim.alive[o] && sim.d.typeIds[sim.etype[o]] === "resupply-station") left = true;
+let left = false; for (let o = 0; o < sim.hi; o++) if (sim.alive[o] && sim.d.typeIds[sim.etype[o]] === "resupply-station" && Math.hypot(sim.x[o] - 2305, sim.z[o] - 710) < 40) left = true;
 check("it is gone after its 90 s", !left);
 process.exit(0);

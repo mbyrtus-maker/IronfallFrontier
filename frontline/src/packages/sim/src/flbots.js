@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.FlBots = exports.BOT_PLAYER_MIN = void 0;
 exports.isBotPlayer = isBotPlayer;
 const coop_ts_1 = require("./coop.js");
+const flobj_ts_1 = require("./flobj.js");
 const pilotkit_ts_1 = require("./pilotkit.js");
 // Frontline 4c: AI pilots. Three teammates join the player's squad and four Hegemony pilots fight for the enemy, so a
 // solo match is a 4v4. Each is a player-style pilot (a player id from BOT_PLAYER_MIN up): it carries a kit (role, gun,
@@ -379,6 +380,8 @@ class FlBots {
             b.mode = "retreat";
             b.modeUntil = sim.tick + 25 * sim.d.constants.tickRate;
             this.stats.retreats++;
+            if (sim.fkit.cloakCharges[team] > 0 && (0, flobj_ts_1.useCloak)(sim.fkit, sim, b.pid) === null)
+                this.stats.cloaks = (this.stats.cloaks ?? 0) + 1; // a cloaking field to slip away under
         }
         if (b.mode === "retreat") {
             if (hpF > 0.7 || sim.tick > b.modeUntil) {
@@ -466,8 +469,32 @@ class FlBots {
         }
         return heal >= 0 && heal === downed; // stay on a revive
     }
-    /** Team 0: answer a ping (see pingFor) with slot s (body or vehicle). True if it did. */
+    /** A ping to answer (team 0), else objective duty (designer 29 Nov: one named pilot per team goes for a map objective). */
     followPing(sim, b, s, team) {
+        if (this.answerPing(sim, b, s, team))
+            return true;
+        return this.followObjective(sim, b, s, team);
+    }
+    followObjective(sim, b, s, team) {
+        const F = sim.fkit;
+        if (!F.objs.length || b.mode === "retreat")
+            return false;
+        const places = this.bots.filter((o) => o.r.team === team).map((o) => { const os = placeOf(sim, o.pid); return os === undefined ? null : { pid: o.pid, x: sim.x[os], z: sim.z[os] }; }).filter((q) => q);
+        const i = (0, flobj_ts_1.objDuty)(F, sim, team, b.pid, places);
+        if (i < 0) {
+            if (b.objGo !== undefined && b.objGo >= 0)
+                b.wpReset = true;
+            b.objGo = -1;
+            return false;
+        }
+        b.objGo = i;
+        const o = F.objs[i], a = (b.pid * 1.7) % (Math.PI * 2), x = o.x + Math.cos(a) * 8, z = o.z + Math.sin(a) * 8;
+        if (Math.hypot(x - sim.x[s], z - sim.z[s]) > 12)
+            this.order(sim, b, s, team, `obj:${i}`, { type: "attackMove", waypoints: [[x, z]] });
+        return true; // there: hold the ring and fight
+    }
+    /** Team 0: answer a ping (see pingFor) with slot s (body or vehicle). True if it did. */
+    answerPing(sim, b, s, team) {
         if (team !== 0)
             return false;
         const pg = this.pingFor(sim, b, s);
@@ -660,7 +687,7 @@ class FlBots {
     }
     /** For the map panel and tests: name, team, role, what it is doing. */
     status(sim) {
-        return this.bots.map((b) => { const p = sim.pilots.get(b.pid), ps = placeOf(sim, b.pid) ?? (p && p.state === 3 ? sim.idToSlot.get(p.entity) : undefined); return { id: b.pid, name: b.r.name, trait: b.r.trait, team: b.r.team, role: b.r.kit.role, lane: b.r.lane, state: p && p.state === 3 ? "downed" : p && p.state === 2 ? "dead" : b.state, mode: b.ping ? `ping:${b.ping.kind}` : b.mode, deaths: p ? p.deaths : 0, down: p && p.state === 3 ? Math.ceil((0, pilotkit_ts_1.kitDownedLeft)(sim, b.pid) / sim.d.constants.tickRate) : 0, rev: p && p.state === 3 ? Math.round((0, pilotkit_ts_1.kitReviveProgress)(sim, b.pid) * 100) : 0, eid: ps !== undefined ? sim.eid[ps] : 0, hp: ps !== undefined && p && p.state === 1 ? Math.round(sim.hp[ps] / (sim.pilotMaxHp(p) || 1) * 100) : -1 }; });
+        return this.bots.map((b) => { const p = sim.pilots.get(b.pid), ps = placeOf(sim, b.pid) ?? (p && p.state === 3 ? sim.idToSlot.get(p.entity) : undefined); return { id: b.pid, name: b.r.name, trait: b.r.trait, team: b.r.team, role: b.r.kit.role, lane: b.r.lane, state: p && p.state === 3 ? "downed" : p && p.state === 2 ? "dead" : b.state, mode: b.ping ? `ping:${b.ping.kind}` : b.objGo >= 0 ? `obj:${sim.fkit.objs[b.objGo]?.kind}` : b.mode, deaths: p ? p.deaths : 0, down: p && p.state === 3 ? Math.ceil((0, pilotkit_ts_1.kitDownedLeft)(sim, b.pid) / sim.d.constants.tickRate) : 0, rev: p && p.state === 3 ? Math.round((0, pilotkit_ts_1.kitReviveProgress)(sim, b.pid) * 100) : 0, eid: ps !== undefined ? sim.eid[ps] : 0, hp: ps !== undefined && p && p.state === 1 ? Math.round(sim.hp[ps] / (sim.pilotMaxHp(p) || 1) * 100) : -1 }; });
     }
 }
 exports.FlBots = FlBots;

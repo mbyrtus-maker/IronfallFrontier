@@ -470,7 +470,7 @@ function cupola(b, x, y, rad, part) {
 }
 exports.KINDS = ["bike", "light", "medium", "artillery", "flak", "heavy", "siege", "air", "infantry", "economy", "structure", "tower", "mast", "silo", "extractor", "gastank", "battery", "reactor",
     "core", "factory", "pad", "dome", "bay", "carrier", "dropship", "node", "bunker", "wall", "hauler", "constructor", "fbv",
-    "barracks", "armoury", "techlab", "refinery", "uplink", "massdriver", "depot", "bgun0", "bgun1", "bgun2", "bikewreck", "scout", "rockettank", "sleg", "droppod", "fbturret", "fbwall", "mech", "gunship", "mleg", "flpod", "flcrate", "fldrop", "fldropwall", "fldropbase", "flrocket", "rrstation", "aapod", "shieldpod"];
+    "barracks", "armoury", "techlab", "refinery", "uplink", "massdriver", "depot", "bgun0", "bgun1", "bgun2", "bikewreck", "scout", "rockettank", "sleg", "droppod", "fbturret", "fbwall", "mech", "gunship", "mleg", "flpod", "flcrate", "fldrop", "fldropwall", "fldropbase", "flrocket", "rrstation", "aapod", "shieldpod", "objlaser", "objcloak", "objmortar", "objboost", "objtitan", "titan"];
 /** P3: a hover hull section (right half, bottom up): chamfered at the top, c the chamfer. */
 const hsec = (yb, ym, yt, wb, wm, wt, c) => [[yb, wb], [ym, wm], [yt - c, wt], [yt, wt - c]];
 /** P3: a dark hover nacelle along x at side z: tapered ends, round glow plates under it (the concept's hover engines). */
@@ -8000,9 +8000,691 @@ function buildKindRaw(k) {
         case "shieldpod": return shieldPod();
         case "fbturret": return fbTurret();
         case "fbwall": return fbWall();
+        case "objlaser": return objLaser(); // map objectives
+        case "objcloak": return objCloak();
+        case "objmortar": return objMortar();
+        case "objboost": return objBoost();
+        case "objtitan":
+        case "titan": return titanHull();
         default: return upPreview(k); // "<kind>~G<g>": a vehicle with its upgrade kit (preview)
     }
 }
+// ==== OBJ-BEGIN (map objectives: objlaser, objcloak, objmortar, objboost, objtitan)
+// Neutral map objectives the two teams fight over between the lanes. All built from the ground up, centred on the
+// origin; material 2 (team glow) carries the owner's colour (the game tints it grey while the objective is neutral),
+// material 4 is self-lit. Shared helpers first.
+/** A solid ring about the y axis: outer and inner walls, top and (optionally) bottom faces. roT: the outer radius at the top. */
+function objRing(b, x, y, z, ro, ri, h, n, rot = 0, bottom = true, roT = ro) {
+    const P = (r, i, yy) => { const a = (i / n) * Math.PI * 2 + rot; return [x + Math.cos(a) * r, yy, z + Math.sin(a) * r]; };
+    for (let i = 0; i < n; i++) {
+        const j = i + 1, am = ((i + 0.5) / n) * Math.PI * 2 + rot, rm = (ro + ri) / 2, c = [x + Math.cos(am) * rm, y + h / 2, z + Math.sin(am) * rm];
+        b.poly([P(ro, i, y), P(ro, j, y), P(roT, j, y + h), P(roT, i, y + h)], c);
+        b.poly([P(ri, i, y), P(ri, j, y), P(ri, j, y + h), P(ri, i, y + h)], c);
+        b.poly([P(ri, i, y + h), P(ri, j, y + h), P(roT, j, y + h), P(roT, i, y + h)], c);
+        if (bottom)
+            b.poly([P(ri, i, y), P(ri, j, y), P(ro, j, y), P(ro, i, y)], c);
+    }
+}
+/** Moves the vertices added since `from`. */
+function objShift(b, from, dx, dy, dz) {
+    for (let i = from; i < b.d.length; i += exports.VERTEX_FLOATS) {
+        b.d[i] += dx;
+        b.d[i + 1] += dy;
+        b.d[i + 2] += dz;
+    }
+}
+/** A flat-topped prism on a deck: the convex outline `pts` (x, z) from y0 up to y1 (top and sides, no bottom). */
+function objPrism(b, pts, y0, y1) {
+    let cx = 0, cz = 0;
+    for (const p of pts) {
+        cx += p[0] / pts.length;
+        cz += p[1] / pts.length;
+    }
+    const c = [cx, (y0 + y1) / 2, cz];
+    b.poly(pts.map((p) => [p[0], y1, p[1]]), c);
+    for (let i = 0; i < pts.length; i++) {
+        const p = pts[i], q = pts[(i + 1) % pts.length];
+        b.poly([[p[0], y0, p[1]], [q[0], y0, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]]], c);
+    }
+}
+/** Orbital Uplink: the dish's turning mount (the pivot of part 1) and its trunnion height. */
+const OBJ_LASER = { pz: -4.2, py: 2.9, ty: 4.85, elev: 40 * Math.PI / 180 };
+/**
+ * Map objective "objlaser", the Orbital Uplink: an octagonal concrete plinth (stairs on +x, a vehicle ramp on -x,
+ * the team capture band round its edge), a central emitter mast (drum, column, four prongs round a lance with three
+ * lit focusing rings and a lit tip, 16 m), a tilted parabolic dish on a turning mount beside it (part 1, turning about
+ * the mesh pivot at (0, OBJ_LASER.pz)), two aerial masts, cabinets, cable runs and a handrail.
+ */
+function objLaser() {
+    const b = new MeshBuilder();
+    b.grit = exports.GRIT;
+    const R8 = Math.PI / 8, HOT = [1.0, 0.45, 0.2], HOT2 = [1.0, 0.82, 0.5], DISH = [0.8, 0.82, 0.8];
+    const pr = (y) => 7.0 - 0.25 * (y - 0.5) / 1.1;
+    // plinth: a footing and the battered block, deck at 1.6
+    b.set(CON2);
+    b.cyl(0, 0, 0, 7.5, 7.3, 0.5, 8, "y", false, R8);
+    b.disc(0, 0.5, 0, 7.3, 8, "y", 1, R8);
+    b.set(CON);
+    b.cyl(0, 0.5, 0, 7.0, 6.75, 1.1, 8, "y", false, R8);
+    b.disc(0, 1.6, 0, 6.75, 8, "y", 1, R8);
+    b.set([1, 1, 1], 2);
+    b.cyl(0, 1.08, 0, pr(1.08) + 0.05, pr(1.36) + 0.05, 0.28, 8, "y", false, R8); // the capture band
+    b.set(CON2);
+    b.cyl(0, 1.6, 0, 5.3, 5.2, 0.07, 8, "y", false, R8); // a raised deck slab
+    b.disc(0, 1.67, 0, 5.2, 8, "y", 1, R8);
+    for (const i of [0, 1, 2, 4, 5, 6])
+        chevrons(b, fq(8, R8, 7.0, 6.75, 0.5, 1.1, i, 0.2, 0.8, 0.06, 0.36), 5);
+    for (const [u0, u1] of [[0.02, 0.22], [0.78, 0.98]]) {
+        chevrons(b, fq(8, R8, 7.0, 6.75, 0.5, 1.1, 7, u0, u1, 0.06, 0.36), 2);
+        chevrons(b, fq(8, R8, 7.0, 6.75, 0.5, 1.1, 3, u0, u1, 0.06, 0.36), 2);
+    }
+    // stairs up the +x face: four treads between two cheek walls
+    for (let i = 0; i < 4; i++) {
+        const h = 0.32 * (i + 1), x0 = 6.2 + (3 - i) * 0.5;
+        b.set(i % 2 ? CON : CON2);
+        b.box(x0 + 0.25, h / 2, 0, 0.25, h / 2, 1.3);
+    }
+    b.set(CON);
+    b.mirrored((s) => b.hull([[6.2, 0], [8.5, 0], [8.5, 0.4], [6.2, 1.9]], 0.14, 0.14, s * 1.44));
+    // the ramp on the -x face, with kerbs and hazard bars
+    b.set(CON2);
+    b.hull([[-10.6, 0], [-6.2, 0], [-6.2, 1.58]], 1.5, 1.5);
+    b.set(CON);
+    b.mirrored((s) => b.hull([[-10.6, 0], [-6.2, 0], [-6.2, 1.9], [-10.6, 0.3]], 0.12, 0.12, s * 1.62));
+    b.set(HAZARD, 0);
+    for (const t of [0.2, 0.5, 0.8]) {
+        const x = -10.6 + 4.4 * t, y = 1.58 * t;
+        seam(b, [x, y, -1.4], [x, y, 1.4], [-1.58, 4.4, 0], 0.26, 0.02);
+    }
+    // the emitter: an armoured drum, the column, the head, four prongs round the lance, three focusing rings
+    b.set(DARK, 0);
+    b.cyl(0, 1.67, 0, 2.3, 2.0, 1.13, 8, "y", false, R8);
+    b.disc(0, 2.8, 0, 2.0, 8, "y", 1, R8);
+    b.set(HAZARD, 0);
+    b.cyl(0, 1.69, 0, 2.34, 2.3, 0.16, 8, "y", false, R8);
+    door(b, fq(8, R8, 2.3, 2.0, 1.67, 1.13, 7, 0.3, 0.7, 0.05, 0.82));
+    for (const i of [1, 3, 5])
+        grille(b, fq(8, R8, 2.3, 2.0, 1.67, 1.13, i, 0.2, 0.8, 0.35, 0.8), 3);
+    b.set(STEEL, 0);
+    b.cyl(0, 2.8, 0, 1.15, 0.95, 5.2, 8, "y", false, R8);
+    b.set(GUN, 0);
+    for (const y of [4.1, 6.3])
+        b.cyl(0, y, 0, 1.17, 1.15, 0.3, 8, "y", false, R8);
+    b.set(HOT, 4);
+    for (const i of [1, 3, 5, 7])
+        decal(b, fq(8, R8, 1.15, 0.95, 2.8, 5.2, i, 0.36, 0.64, 0.34, 0.62), 0.02);
+    b.set([1, 1, 1], 2);
+    b.cyl(0, 7.35, 0, 1.03, 1.02, 0.3, 8, "y", false, R8);
+    b.set(DARK, 0);
+    b.cyl(0, 8.0, 0, 1.5, 1.5, 0.5, 8, "y", true, R8);
+    b.set(GUN, 0);
+    b.cyl(0, 8.5, 0, 0.42, 0.24, 6.3, 6, "y", false);
+    b.set(HOT2, 4);
+    b.cyl(0, 14.8, 0, 0.32, 0.05, 1.2, 6, "y", true);
+    for (let k = 0; k < 4; k++) {
+        const m = b.mark();
+        b.set(P2, 1);
+        b.hull([[0.95, 8.5], [1.45, 8.5], [0.78, 14.5], [0.5, 14.5]], 0.17, 0.1);
+        b.set(HOT, 4);
+        seam(b, [1.36, 9.0, 0], [0.84, 13.7, 0], [6.0, 0.67, 0], 0.1, 0.014);
+        b.rotY(m, k * Math.PI / 2);
+    }
+    b.set(HOT, 4);
+    objRing(b, 0, 9.8, 0, 1.75, 1.3, 0.24, 8, R8);
+    objRing(b, 0, 11.6, 0, 1.5, 1.08, 0.22, 8, R8);
+    b.set(HOT2, 4);
+    objRing(b, 0, 13.3, 0, 1.25, 0.85, 0.2, 8, R8);
+    // the dish (part 1): fixed pedestal, turning mount and yoke, the bowl on its trunnion, the feed on three struts
+    const PZ = OBJ_LASER.pz, TY = OBJ_LASER.ty;
+    b.set(GUN, 0);
+    b.cyl(0, 1.67, PZ, 1.15, 0.95, OBJ_LASER.py - 1.67, 8, "y", false, R8);
+    b.set(HAZARD, 0);
+    b.cyl(0, 1.69, PZ, 1.19, 1.16, 0.14, 8, "y", false, R8);
+    b.part = 1;
+    b.set(DARK, 0, 1);
+    b.cyl(0, OBJ_LASER.py, PZ, 1.05, 1.05, 0.35, 8, "y", true, R8);
+    b.set(P2, 1, 1);
+    b.mirrored((s) => b.hull([[-0.75, 3.25], [0.75, 3.25], [0.3, TY + 0.4], [-0.3, TY + 0.4]], 0.14, 0.14, PZ + s * 0.85));
+    b.set(STEEL, 0, 1);
+    b.cyl(0, TY, PZ - 1.08, 0.2, 0.2, 2.16, 6, "z", true);
+    {
+        const m = b.mark(), Rd = 2.6, D = 0.72, n = 12, TH = 0.14;
+        // local frame: the dish axis is +x, the bowl's vertex at x 0.5 (the trunnion at the origin)
+        const P = (r, i, dx = 0) => { const a = (i / n) * Math.PI * 2; return [0.5 + D * (r / Rd) * (r / Rd) + dx, Math.cos(a) * r, Math.sin(a) * r]; };
+        for (let i = 0; i < n; i++) {
+            const j = i + 1;
+            b.set(i % 2 ? DISH : [0.72, 0.74, 0.73], 0, 1);
+            b.tri(P(0, 0), P(1.3, i), P(1.3, j), [-20, 0, 0]);
+            b.poly([P(1.3, i), P(Rd, i), P(Rd, j), P(1.3, j)], [-20, 0, 0]);
+            b.set(P2, 1, 1);
+            b.tri(P(0, 0, -TH), P(1.3, i, -TH), P(1.3, j, -TH), [20, 0, 0]);
+            b.poly([P(1.3, i, -TH), P(Rd, i, -TH), P(Rd, j, -TH), P(1.3, j, -TH)], [20, 0, 0]);
+            b.set(GUN, 0, 1);
+            b.poly([P(Rd, i), P(Rd, j), P(Rd, j, -TH), P(Rd, i, -TH)], [0.5 + D, 0, 0]);
+        }
+        b.set(GUN, 0, 1);
+        b.cyl(-0.55, 0, 0, 0.55, 0.85, 1.0, 8, "x", true); // hub behind the bowl
+        b.set(STEEL, 0, 1);
+        for (let k = 0; k < 4; k++) { // back ribs
+            const a = k * Math.PI / 2 + Math.PI / 4, c = Math.cos(a), s = Math.sin(a);
+            rod(b, [0.2, c * 0.7, s * 0.7], [0.5 + D * 0.72 - TH, c * 2.2, s * 2.2], 0.07, 3);
+        }
+        const F = [3.0, 0, 0];
+        for (let k = 0; k < 3; k++) {
+            const a = k * Math.PI * 2 / 3 + Math.PI / 2, r = 2.45;
+            rod(b, [0.5 + D * 0.88, Math.cos(a) * r, Math.sin(a) * r], F, 0.05, 3);
+        }
+        b.set(DARK, 0, 1);
+        b.cyl(2.7, 0, 0, 0.3, 0.2, 0.5, 6, "x", true);
+        b.set(HOT2, 4, 1);
+        b.disc(2.69, 0, 0, 0.2, 6, "x", -1);
+        b.set([1, 1, 1], 2, 1);
+        b.cyl(-0.3, 0, 0, 0.8, 0.86, 0.2, 8, "x", false); // team band on the hub
+        b.rotZ(m, OBJ_LASER.elev, 0, 0);
+        objShift(b, m, 0, TY, PZ);
+    }
+    b.part = 0;
+    // two aerial masts on the +z side
+    for (const [x, z, h, k] of [[2.9, 4.5, 6.4, 0], [-2.9, 4.5, 4.6, 1]]) {
+        b.set(GUN, 0);
+        b.box(x, 1.85, z, 0.4, 0.25, 0.4);
+        b.set(STEEL, 0);
+        b.cyl(x, 2.1, z, 0.14, 0.07, h, 5, "y", false);
+        b.set(GUN, 0);
+        for (let i = 0; i < 3; i++)
+            b.box(x, 2.1 + h * (0.55 + i * 0.15), z, 0.035, 0.035, 0.8 - i * 0.2);
+        if (k) {
+            b.set(DISH, 0);
+            b.box(x - 0.2, 2.1 + h * 0.4, z, 0.08, 0.5, 0.3); // panel aerial
+        }
+        beacon(b, x, 2.1 + h, z, RED, 0.11);
+        b.set(BLACK, 0);
+        rod(b, [x, 1.72, z - 0.35], [Math.sign(x) * 1.3, 1.72, 1.75], 0.09, 4); // cable to the drum
+    }
+    b.set(BLACK, 0);
+    for (const x of [-0.3, 0.3])
+        rod(b, [x, 1.72, -2.1], [x, 1.72, PZ + 1.0], 0.09, 4);
+    b.set(STEEL, 0);
+    b.box(0, 1.76, -2.7, 0.55, 0.1, 0.18); // cable clamp
+    // power cabinets on the -z diagonals (under the dish's sweep), a floodlight on each
+    for (const a of [-Math.PI / 4, -3 * Math.PI / 4]) {
+        const m = b.mark();
+        b.set(STEEL, 0);
+        b.box(5.0, 2.3, 0, 0.55, 0.63, 0.95);
+        b.set(HAZARD, 0);
+        b.box(5.0, 1.72, 0, 0.58, 0.06, 0.98);
+        grille(b, qx(5.55, -0.75, 0.75, 1.95, 2.75, 1), 4);
+        grille(b, qy(2.93, 4.6, 5.4, -0.75, 0.75, 1), 3);
+        b.set(HOT2, 4);
+        b.box(4.44, 2.6, 0.55, 0.02, 0.08, 0.14);
+        b.set(BLACK, 0);
+        rod(b, [4.5, 1.72, 0], [2.2, 1.72, 0], 0.09, 4);
+        b.rotY(m, a);
+    }
+    // handrail round the deck, open at the stairs and the ramp
+    const C = ringPts(6.5, 1.6, 8, R8);
+    railing(b, [C[0], C[1], C[2], C[3]], 1.0);
+    railing(b, [C[4], C[5], C[6], C[7]], 1.0);
+    return b.build([0, OBJ_LASER.py, OBJ_LASER.pz], 0, 0);
+}
+/**
+ * Map objective "objcloak", the Cloaking Field Generator: a hex platform with the team capture band, a housing, a
+ * self-lit core column (cyan below, violet above) inside four copper coil rings, three tall fins leaning in to a
+ * cap with a lit emitter, a vent unit between each pair of fins. 12 m.
+ */
+function objCloak() {
+    const b = new MeshBuilder();
+    b.grit = exports.GRIT;
+    const R6 = Math.PI / 6, CYAN = [0.45, 0.88, 1.0], VIO = [0.7, 0.52, 1.0], COIL = [0.66, 0.42, 0.2];
+    b.set(CON2);
+    b.cyl(0, 0, 0, 3.75, 3.5, 0.5, 6, "y", false, R6);
+    b.disc(0, 0.5, 0, 3.5, 6, "y", 1, R6);
+    b.set([1, 1, 1], 2);
+    b.cyl(0, 0.14, 0, 3.75 - 0.5 * 0.14 + 0.05, 3.75 - 0.5 * 0.4 + 0.05, 0.26, 6, "y", false, R6); // the capture band
+    b.set(DARK, 0);
+    b.cyl(0, 0.5, 0, 2.05, 1.5, 1.3, 6, "y", false, R6);
+    b.disc(0, 1.8, 0, 1.5, 6, "y", 1, R6);
+    b.set(HAZARD, 0);
+    b.cyl(0, 0.52, 0, 2.09, 2.03, 0.14, 6, "y", false, R6);
+    b.set(P3, 1);
+    b.cyl(0, 1.8, 0, 1.1, 0.85, 0.5, 6, "y", true);
+    // the core column and its cap
+    b.set(CYAN, 4);
+    b.cyl(0, 2.3, 0, 0.5, 0.5, 4.0, 6, "y", false);
+    b.set(VIO, 4);
+    b.cyl(0, 6.3, 0, 0.5, 0.5, 3.9, 6, "y", false);
+    b.set(STEEL, 0);
+    b.cyl(0, 10.2, 0, 1.0, 0.72, 0.45, 6, "y", true);
+    b.set(GUN, 0);
+    b.cyl(0, 10.65, 0, 0.3, 0.22, 0.3, 6, "y", false);
+    b.set(VIO, 4);
+    b.ball(0, 11.25, 0, 0.5, 0);
+    // coil rings, each with three lit taps
+    for (let j = 0; j < 4; j++) {
+        const y = 3.2 + j * 1.75, ro = 1.38 - j * 0.09;
+        b.set(COIL, 0);
+        objRing(b, 0, y, 0, ro, ro - 0.36, 0.32, 6, 0);
+        b.set(j < 2 ? CYAN : VIO, 4);
+        for (let k = 0; k < 3; k++) {
+            const a = Math.PI / 3 + k * Math.PI * 2 / 3, r = ro * 0.866 + 0.02;
+            const m = b.mark();
+            b.box(r, y + 0.16, 0, 0.05, 0.1, 0.3);
+            b.rotY(m, a);
+        }
+    }
+    for (let k = 0; k < 3; k++) {
+        // a fin: a tall leaning blade with a lit leading edge, a team block through its root, a brace to the housing
+        let m = b.mark();
+        b.set(P2, 1);
+        b.hull([[1.25, 0.5], [2.8, 0.5], [2.95, 2.0], [1.55, 11.0], [1.0, 11.9], [0.85, 10.6]], 0.17, 0.1);
+        b.set(VIO, 4);
+        seam(b, [2.86, 2.6, 0], [1.66, 10.3, 0], [9, 1.4, 0], 0.12, 0.016);
+        b.set([1, 1, 1], 2);
+        b.box(2.2, 1.3, 0, 0.36, 0.3, 0.2);
+        b.set(PANEL, 1);
+        b.mirrored((s) => {
+            seam(b, [1.3, 4.0, s * 0.145], [2.55, 4.0, s * 0.145], [0, 0, s], 0.06, 0.012);
+            seam(b, [1.1, 7.6, s * 0.125], [2.0, 7.6, s * 0.125], [0, 0, s], 0.06, 0.012);
+        });
+        b.set(GUN, 0);
+        b.box(1.75, 0.62, 0, 1.2, 0.12, 0.3); // foot
+        b.set(VIO, 4);
+        b.cyl(1.0, 11.85, 0, 0.09, 0.01, 0.5, 4, "y", false); // tip spike
+        b.rotY(m, k * Math.PI * 2 / 3);
+        // a vent unit between the fins, ducted into the housing
+        m = b.mark();
+        b.set(STEEL, 0);
+        b.box(2.45, 0.95, 0, 0.5, 0.45, 0.75);
+        b.set(HAZARD, 0);
+        b.box(2.45, 0.55, 0, 0.53, 0.05, 0.78);
+        b.set(DARK, 0);
+        b.box(1.75, 0.9, 0, 0.3, 0.28, 0.4);
+        grille(b, qx(2.95, -0.6, 0.6, 0.72, 1.3, 1), 3);
+        grille(b, qy(1.4, 2.05, 2.85, -0.6, 0.6, 1), 3);
+        b.set(CYAN, 4);
+        b.mirrored((s) => b.box(2.6, 1.1, s * 0.76, 0.2, 0.06, 0.02));
+        b.set(BLACK, 0);
+        rod(b, [2.2, 1.4, 0.45], [1.25, 2.0, 0.3], 0.07, 4);
+        b.rotY(m, Math.PI / 3 + k * Math.PI * 2 / 3);
+    }
+    beacon(b, 0.55, 10.65, 0.55, RED, 0.09);
+    return b.build([0, 0, 0], 0, 0);
+}
+/** Mortar emplacement: the trunnion (x, y), the elevation, the tubes' z and the length from the trunnion to the muzzle. */
+const OBJ_MORTAR = { tx: 0.2, ty: 2.8, elev: 55 * Math.PI / 180, gz: 0.72, len: 6.4 };
+/** The two muzzle tips (MUZZLES.objmortar): the ends of the elevated tubes with the turntable facing +x. */
+const OBJ_MORTAR_TIPS = [1, -1].map((s) => [
+    +(OBJ_MORTAR.tx + OBJ_MORTAR.len * Math.cos(OBJ_MORTAR.elev)).toFixed(2), +(OBJ_MORTAR.ty + OBJ_MORTAR.len * Math.sin(OBJ_MORTAR.elev)).toFixed(2), s * OBJ_MORTAR.gz,
+]);
+/**
+ * Map objective "objmortar", the Reinforced Mortar Emplacement: a 12-sided battered concrete revetment round a pit
+ * (firing slits under hoods, a lit team coping on the wall top, sandbag courses, rebar out of an unfinished stretch, a
+ * bunker with a door built into the -x side), ammunition racks and crates inside, and a twin-tube heavy mortar on a
+ * turntable in the middle (turntable, cradle and tubes are part 1; the tubes stand at 55 degrees).
+ */
+function objMortar() {
+    const b = new MeshBuilder();
+    b.grit = exports.GRIT;
+    const N = 12, RO = 8.3, ROT = 7.9, RI = 6.7, H = 2.5, RUST = [0.45, 0.25, 0.16], BAG = [0.5, 0.45, 0.32], BAG2 = [0.43, 0.39, 0.28], BRASS = [0.72, 0.56, 0.22];
+    const fa = (i) => (i + 1) * Math.PI / 6; // the heading of wall face i
+    // apron and pit floor in one slab
+    b.set(CON2);
+    b.cyl(0, 0, 0, 9.0, 8.8, 0.18, N, "y", false, R12);
+    b.disc(0, 0.18, 0, 8.8, N, "y", 1, R12);
+    // the wall
+    b.set(CON);
+    objRing(b, 0, 0.18, 0, RO, RI, H - 0.18, N, R12, false, ROT);
+    b.set([1, 1, 1], 2);
+    objRing(b, 0, H, 0, 7.02, 6.74, 0.12, N, R12, false); // the team coping on the wall top
+    for (let i = 0; i < N; i++)
+        decal(b, fq(N, R12, RO, ROT, 0, H, i, 0, 1, 0.86, 0.94), 0.03); // and a band round the outside
+    for (let i = 0; i < N; i++) {
+        if (i === 5)
+            continue;
+        const m = b.mark();
+        if (i % 2 === 1) { // a firing slit: dark openings outside and inside, a concrete hood and sill
+            b.set(BLACK, 0);
+            b.quad([8.02, 1.45, -0.8], [8.02, 1.45, 0.8], [7.98, 1.75, 0.8], [7.98, 1.75, -0.8], [0, 1.6, 0]);
+            b.quad([6.46, 1.45, -0.6], [6.46, 1.45, 0.6], [6.46, 1.75, 0.6], [6.46, 1.75, -0.6], [20, 1.6, 0]);
+            b.set(CON2);
+            b.box(8.0, 1.86, 0, 0.26, 0.09, 1.0);
+        }
+        else if (i % 4 === 0) { // a buttress
+            b.set(CON2);
+            b.hull([[7.6, 0.18], [8.9, 0.18], [8.9, 0.5], [8.1, 2.1], [7.6, 2.1]], 0.4, 0.3);
+            chevrons(b, qx(8.9, -0.36, 0.36, 0.2, 0.5, 1), 2);
+        }
+        b.rotY(m, fa(i));
+    }
+    // sandbag courses on four stretches of the wall top
+    for (const i of [0, 1, 7, 8, 10]) {
+        const m = b.mark();
+        for (const [z, y, x] of [[-1.3, 0, 7.5], [0, 0, 7.52], [1.3, 0, 7.48], [-0.65, 1, 7.5], [0.65, 1, 7.53]]) {
+            if (i === 10 && y)
+                continue;
+            b.set((z * 3 + y + i) % 2 ? BAG : BAG2, 0);
+            objPrism(b, [[x - 0.34, z - 0.6], [x + 0.34, z - 0.6], [x + 0.34, z + 0.6], [x - 0.34, z + 0.6]], H + y * 0.29, H + 0.3 + y * 0.29);
+        }
+        b.rotY(m, fa(i));
+    }
+    // rebar out of the unfinished stretch
+    {
+        const m = b.mark();
+        b.set(RUST, 0);
+        for (const [z, h, lean] of [[-1.4, 0.9, 0.1], [-0.8, 0.7, -0.12], [-0.2, 1.0, 0.05], [0.4, 0.6, 0.18], [1.0, 0.85, -0.08], [1.5, 0.5, 0.1]]) {
+            rod(b, [7.5, H - 0.05, z], [7.5 + lean, H + h, z + lean * 0.6], 0.04, 3);
+        }
+        rod(b, [7.5, H + 0.4, -1.5], [7.52, H + 0.42, 1.55], 0.035, 3);
+        b.rotY(m, fa(3));
+    }
+    // the bunker on the -x side: a block through the wall under a roof slab, doors outside and inside
+    b.set(CON);
+    b.box(-7.6, 1.6, 0, 1.5, 1.6, 1.95);
+    b.set(CON2);
+    b.box(-7.6, 3.32, 0, 1.75, 0.12, 2.2);
+    door(b, qx(-9.1, -0.75, 0.75, 0.18, 2.3, -1));
+    door(b, qx(-6.1, -0.7, 0.7, 0.18, 2.2, 1));
+    chevrons(b, qx(-9.1, -1.9, -1.0, 0.2, 0.6, -1), 2);
+    chevrons(b, qx(-9.1, 1.0, 1.9, 0.2, 0.6, -1), 2);
+    b.set([1, 1, 1], 2);
+    b.box(-7.6, 3.2, 0, 1.53, 0.06, 1.98); // lit line under the roof slab
+    b.set(RUST, 0);
+    for (const z of [-1.6, -0.9])
+        rod(b, [-8.4, 3.4, z], [-8.3, 4.0, z + 0.1], 0.04, 3);
+    b.set(STEEL, 0);
+    b.cyl(-7.2, 3.44, 1.2, 0.3, 0.26, 0.5, 6, "y", true); // vent cowl
+    flood(b, [-6.3, 3.6, -1.5], [1, -0.5, 0.3]);
+    b.set(GUN, 0);
+    b.box(-6.3, 3.5, -1.5, 0.08, 0.1, 0.08);
+    // inside: two racks of mortar bombs, a stack of crates
+    for (const a of [Math.PI / 3, -Math.PI / 3]) {
+        const m = b.mark();
+        b.set(DARK, 0);
+        b.box(5.85, 0.5, 0, 0.45, 0.32, 1.15);
+        for (const z of [-0.72, 0, 0.72]) {
+            b.set(BRASS, 0);
+            b.cyl(5.85, 0.82, z, 0.25, 0.25, 0.75, 6, "y", false);
+            b.set([0.75, 0.2, 0.14], 0);
+            b.cyl(5.85, 1.57, z, 0.25, 0.04, 0.5, 6, "y", false);
+        }
+        b.set(HAZARD, 0);
+        b.box(5.85, 0.24, 0, 0.48, 0.06, 1.18);
+        b.rotY(m, a);
+    }
+    {
+        const m = b.mark();
+        b.set(OLIVE, 0);
+        b.box(5.7, 0.58, -0.5, 0.55, 0.4, 0.6);
+        b.box(5.75, 0.52, 0.8, 0.5, 0.34, 0.55);
+        b.box(5.72, 1.26, -0.4, 0.45, 0.28, 0.45);
+        b.set(HAZARD, 0);
+        b.box(5.7, 0.58, -0.5, 0.57, 0.06, 0.62);
+        b.rotY(m, Math.PI * 0.72);
+    }
+    // the mortar: a fixed base ring, then (part 1) the turntable, the cradle cheeks and the twin tubes
+    const T = OBJ_MORTAR;
+    b.set(HAZARD, 0);
+    objRing(b, 0, 0.18, 0, 3.75, 3.45, 0.03, N, R12, false);
+    b.set(DARK, 0);
+    b.cyl(0, 0.18, 0, 3.25, 3.05, 0.32, N, "y", false, R12);
+    b.disc(0, 0.5, 0, 3.05, N, "y", 1, R12);
+    b.part = 1;
+    b.set(P2, 1, 1);
+    b.cyl(0, 0.5, 0, 2.75, 2.65, 0.35, N, "y", false);
+    b.disc(0, 0.85, 0, 2.65, N, "y", 1);
+    b.set(HAZARD, 0, 1);
+    b.box(2.3, 0.87, 0, 0.18, 0.03, 0.9); // heading mark
+    b.set(P1, 1, 1);
+    b.mirrored((s) => b.hull([[-1.7, 0.85], [2.0, 0.85], [1.1, T.ty + 0.55], [-0.3, T.ty + 0.75], [-1.45, T.ty - 0.4]], 0.17, 0.17, s * 1.6));
+    b.set([1, 1, 1], 2, 1);
+    b.mirrored((s) => b.box(0.15, 1.35, s * 1.78, 1.2, 0.1, 0.03));
+    b.set(STEEL, 0, 1);
+    b.cyl(T.tx, T.ty, -1.9, 0.34, 0.34, 3.8, 8, "z", true); // trunnion pin
+    b.set(GUN, 0, 1);
+    b.box(-1.9, 1.02, 0, 0.5, 0.17, 1.1); // loader's step
+    b.set(OLIVE, 0, 1);
+    b.box(-1.9, 1.41, -0.5, 0.3, 0.22, 0.4);
+    {
+        const m = b.mark(), x0 = T.tx, y0 = T.ty;
+        b.set(GUN, 0, 1);
+        b.box(x0 - 1.3, y0, 0, 0.55, 0.64, 1.4); // breech block
+        b.set(P2, 1, 1);
+        b.box(x0 + 0.75, y0, 0, 1.0, 0.62, 1.34); // cradle sleeve
+        b.set(STEEL, 0, 1);
+        b.cyl(x0 - 0.6, y0 + 0.84, 0, 0.24, 0.24, 3.2, 6, "x", true); // recuperator
+        b.set(DARK, 0, 1);
+        b.box(x0 + 3.9, y0, 0, 0.14, 0.2, 0.8); // tie bracket
+        b.box(x0 + 2.2, y0 + 0.62, 0, 0.14, 0.24, 0.3);
+        b.mirrored((s) => {
+            const z = s * T.gz;
+            b.set(STEEL, 0, 1);
+            b.cyl(x0 + 1.7, y0, z, 0.5, 0.46, T.len - 1.7 - 0.45, 8, "x", false, Math.PI / 8);
+            b.set(DARK, 0, 1);
+            b.cyl(x0 + 2.6, y0, z, 0.56, 0.56, 0.3, 8, "x", true, Math.PI / 8);
+            b.cyl(x0 + 3.75, y0, z, 0.55, 0.55, 0.3, 8, "x", true, Math.PI / 8);
+            b.set(GUN, 0, 1);
+            b.cyl(x0 + T.len - 0.5, y0, z, 0.5, 0.58, 0.15, 8, "x", false, Math.PI / 8);
+            b.cyl(x0 + T.len - 0.35, y0, z, 0.58, 0.58, 0.35, 8, "x", false, Math.PI / 8);
+            b.disc(x0 + T.len, y0, z, 0.58, 8, "x", 1, Math.PI / 8);
+            b.set(BLACK, 0, 1);
+            b.disc(x0 + T.len + 0.004, y0, z, 0.4, 8, "x", 1, Math.PI / 8); // bore
+            b.set(HAZARD, 0, 1);
+            b.cyl(x0 + 4.9, y0, z, 0.5, 0.5, 0.22, 8, "x", false, Math.PI / 8);
+            b.set(GUN, 0, 1);
+            b.cyl(x0 - 2.1, y0, z, 0.42, 0.5, 0.25, 8, "x", true); // breech cap
+        });
+        b.rotZ(m, T.elev, x0, y0);
+    }
+    b.set(STEEL, 0, 1);
+    rod(b, [2.1, 0.85, 0], [1.42, 3.3, 0], 0.15, 5); // elevating ram
+    b.set(DARK, 0, 1);
+    b.box(2.1, 0.97, 0, 0.3, 0.12, 0.3);
+    b.set(GLASS, 0, 1);
+    b.box(0.3, T.ty + 0.95, 1.6, 0.2, 0.14, 0.12); // sight
+    b.set(GUN, 0, 1);
+    b.box(0.3, T.ty + 0.7, 1.6, 0.06, 0.14, 0.06);
+    b.part = 0;
+    return b.build([0, 0.5, 0], 0, 0);
+}
+/**
+ * Map objective "objboost", the Lane Speed Boost Pad: a low armoured slab ramped on all four sides (10 x 6 m, 0.6 m
+ * at its highest), three raised team-glow chevrons pointing +x on a tread plate, an emitter rail along each side with
+ * a lit strip and a team line, a low bollard with a blinking cap at each corner, hazard bars on the end ramps.
+ */
+function objBoost() {
+    const b = new MeshBuilder();
+    b.grit = exports.GRIT;
+    const PLATE = [0.3, 0.32, 0.33], TREAD = [0.2, 0.21, 0.22], LIT = [0.55, 1.0, 0.9], DY = 0.28;
+    b.set(PLATE, 0);
+    b.hull([[-5, 0], [5, 0], [4.3, DY], [-4.3, DY]], 3.0, 2.45);
+    b.set(TREAD, 0);
+    objPrism(b, [[-3.9, -1.7], [3.9, -1.7], [3.9, 1.7], [-3.9, 1.7]], DY, DY + 0.035);
+    // the chevrons: two raised arms each, tips toward +x
+    b.set([1, 1, 1], 2);
+    for (const cx of [-2.35, 0.25, 2.85])
+        b.mirrored((s) => objPrism(b, [[cx + 0.9, 0], [cx - 0.35, s * 1.5], [cx - 1.15, s * 1.5], [cx + 0.1, 0]], DY + 0.035, DY + 0.085));
+    b.set(HAZARD, 0);
+    for (const x of [-3.75, 3.75])
+        b.box(x, DY + 0.045, 0, 0.09, 0.012, 1.6);
+    b.mirrored((s) => {
+        // emitter rail: a low sloped housing, three lit strips on top, a team line along its inner face
+        b.set(DARK, 0);
+        b.hull([[-3.7, DY], [3.7, DY], [3.45, 0.52], [-3.45, 0.52]], 0.24, 0.15, s * 2.1);
+        b.set(LIT, 4);
+        for (const x of [-2.3, 0, 2.3])
+            b.box(x, 0.535, s * 2.1, 0.95, 0.015, 0.06);
+        b.set([1, 1, 1], 2);
+        b.box(0, 0.38, s * 1.895, 3.3, 0.04, 0.025);
+        // corner bollards
+        for (const x of [-4.0, 4.0]) {
+            b.set(HAZARD, 0);
+            b.cyl(x, DY, s * 2.1, 0.3, 0.26, 0.26, 6, "y", false);
+            b.set(BLACK, 0);
+            b.disc(x, 0.54, s * 2.1, 0.26, 6, "y", 1);
+            b.set(AMBER, 5);
+            b.cyl(x, 0.54, s * 2.1, 0.15, 0.12, 0.05, 6, "y", true);
+        }
+    });
+    for (const s of [1, -1])
+        chevrons(b, qsub([[[s * 5, 0, -3], [s * 5, 0, 3], [s * 4.3, DY, 2.45], [s * 4.3, DY, -2.45]], [0, -2, 0]], 0.04, 0.96, 0.2, 0.85), 8);
+    return b.build([0, 0, 0], 0, 0);
+}
+/** Titan shoulder cannon (on the turret, part 1), before the rise: the pod's centre line and the muzzle x. */
+const TITAN_POD = { y: 10.4, z: 3.55, tip: 5.6 };
+/** Model-space muzzle of the Titan's shoulder cannon (MUZZLES.objtitan). */
+const TITAN_POD_TIP = [TITAN_POD.tip, TITAN_POD.y + w1_walker_ts_1.WALKER.rise, TITAN_POD.z];
+exports.TITAN_POD_TIP = TITAN_POD_TIP;
+/**
+ * Map objective "objtitan" / "titan", the dormant Titan: siege() at the Strider's own scale, pivot, hips and muzzles
+ * (parts as there: 0 hull, 1 turret, 2 the siege gun's barrel; legs: the sleg kind), its team-tinted paint darkened,
+ * with gold-trimmed applique armour on the flanks, pauldrons over the four hip housings, a brow plate, a belly keel,
+ * a cannon pod on the turret's right shoulder, an armoured cheek on its left and a pair of crest fins on the turret
+ * roof (all part 1), and a big self-lit reactor on the back. The extras are written in siege()'s pre-rise coordinates.
+ */
+function titanHull() {
+    const VF = exports.VERTEX_FLOATS, RISE = w1_walker_ts_1.WALKER.rise, src = siege();
+    const b = new MeshBuilder();
+    b.grit = exports.GRIT;
+    const CORE = [0.5, 0.95, 1.0], CORE2 = [0.8, 1.0, 1.0], GOLD = [0.86, 0.66, 0.2], TDARK = 0.6, TP1 = [0.66, 0.66, 0.65], TP3 = [0.5, 0.5, 0.49];
+    b.mirrored((s) => {
+        // applique plates over the flank slab
+        b.set(TP3, 1);
+        b.hull([[-3.3, 5.6], [-0.5, 5.6], [-0.3, 6.2], [-0.5, 7.75], [-3.1, 7.75], [-3.5, 6.2]], 0.16, 0.16, s * 3.9);
+        b.hull([[0.1, 5.6], [2.7, 5.6], [2.95, 6.2], [2.8, 7.75], [0.3, 7.75], [-0.1, 6.2]], 0.16, 0.16, s * 3.9);
+        b.set(GOLD, 0);
+        b.box(-1.8, 7.82, s * 3.9, 1.3, 0.07, 0.19);
+        b.box(1.55, 7.82, s * 3.9, 1.25, 0.07, 0.19);
+        G2(() => {
+            const z = s * 4.06;
+            b.set(GUN, 0);
+            for (const [x0, x1] of [[-3.1, -0.6], [0.3, 2.7]]) {
+                bolts(b, [x0, 7.55, z], [x1, 7.55, z], 5, [0, 0, s], 0.07);
+                bolts(b, [x0, 5.8, z], [x1, 5.8, z], 5, [0, 0, s], 0.07);
+            }
+            chevrons(b, qz(z, -2.9, -0.9, 6.1, 6.45, s), 4);
+            b.set([1, 1, 1], 2);
+            decal(b, qz(z, 0.5, 2.5, 6.6, 6.78, s), 0.02);
+            markings(b, qz(z, -2.7, -1.5, 6.9, 7.35, s));
+        });
+    });
+    // pauldrons over the hip housings
+    for (const [x, , hz] of w1_walker_ts_1.WALKER.hips) {
+        const sz = Math.sign(hz);
+        b.set(TP1);
+        b.hull([[x - 1.75, 8.3], [x + 1.75, 8.3], [x + 1.4, 9.4], [x - 1.4, 9.4]], 0.95, 0.55, sz * 3.55);
+        b.set(GOLD, 0);
+        b.box(x, 9.43, sz * 4.0, 1.4, 0.06, 0.12);
+        G2(() => {
+            b.set(AMBER, 4);
+            b.box(x, 8.42, sz * 4.5, 1.2, 0.05, 0.02);
+            b.set(TP3, 1);
+            panel(b, qy(9.4, x - 1.1, x + 1.1, sz * 3.15, sz * 3.95, 1), 0.06, 0.12);
+        });
+    }
+    // brow plate over the nose, keel under the belly
+    b.set(TP1);
+    b.hull([[6.6, 7.4], [7.15, 7.25], [7.3, 7.5], [6.9, 8.1], [6.6, 8.15]], 2.75, 2.5);
+    b.set(GOLD, 0);
+    b.box(7.24, 7.4, 0, 0.07, 0.1, 2.55);
+    b.set(DKH);
+    b.hull([[-4.8, 4.5], [3.8, 4.5], [4.5, 5.02], [-5.5, 5.02]], 1.5, 2.45);
+    G2(() => {
+        b.set(HAZARD, 0);
+        b.mirrored((s) => seam(b, [-4.6, 4.6, s * 1.68], [3.7, 4.6, s * 1.68], [0, -0.88, s * 0.48], 0.14, 0.02));
+    });
+    // shoulder cannon pod on the turret (part 1): a pylon off the turret's right cheek, the pod, the cannon
+    {
+        const P = TITAN_POD;
+        b.part = 1;
+        b.set(DARK, 0, 1);
+        b.box(-0.2, 10.15, 2.35, 0.75, 0.32, 0.6);
+        b.set(TP1, 1, 1);
+        b.hull([[-1.9, P.y - 0.72], [1.7, P.y - 0.72], [2.1, P.y - 0.4], [2.1, P.y + 0.42], [1.7, P.y + 0.7], [-1.9, P.y + 0.7]], 0.8, 0.72, P.z);
+        b.set(TP3, 1, 1);
+        b.box(-1.2, P.y + 0.82, P.z, 0.55, 0.14, 0.5); // ammunition feed cover
+        gunCannon(b, 2.1, P.tip, P.y, P.z, 0.3);
+        b.set(GOLD, 0, 1);
+        b.box(-0.1, P.y + 0.72, P.z + 0.7, 1.7, 0.05, 0.08);
+        // left cheek: a spaced armour slab on stand-offs
+        b.set(TP3, 1, 1);
+        b.hull([[-1.5, 9.5], [1.3, 9.5], [1.6, 9.9], [1.2, 10.7], [-1.5, 10.7]], 0.14, 0.14, -2.5);
+        b.set(DARK, 0, 1);
+        b.box(-0.2, 10.1, -2.2, 0.6, 0.25, 0.25);
+        b.set(GOLD, 0, 1);
+        b.box(-0.15, 10.74, -2.5, 1.3, 0.05, 0.17);
+        // crest: twin swept fins on the turret roof, a sensor bar between them
+        b.mirrored((s) => {
+            b.set(TP1, 1, 1);
+            b.hull([[-2.9, 10.3], [-1.0, 10.7], [-1.9, 12.3], [-3.3, 13.0]], 0.13, 0.08, s * 1.1);
+            b.set(GOLD, 0, 1);
+            b.hull([[-3.36, 13.1], [-3.2, 12.6], [-1.95, 12.2], [-1.8, 12.42]], 0.11, 0.11, s * 1.1);
+        });
+        b.set(DARK, 0, 1);
+        b.box(-2.5, 11.6, 0, 0.12, 0.12, 1.05);
+        b.set(CORE, 4, 1);
+        b.box(-2.5, 11.6, 0, 0.14, 0.06, 0.6);
+        G2(() => {
+            b.set([1, 1, 1], 2, 1);
+            decal(b, qz(P.z + 0.78, -1.6, 1.3, P.y + 0.2, P.y + 0.36, 1), 0.03);
+            grille(b, qx(-1.9, P.z - 0.55, P.z + 0.55, P.y - 0.45, P.y + 0.45, -1), 4);
+            b.set(GUN, 0, 1);
+            bolts(b, [-1.7, P.y - 0.4, P.z + 0.8], [1.5, P.y - 0.4, P.z + 0.8], 6, [0, 0, 1], 0.06);
+            b.set(GLASS, 0, 1);
+            b.box(1.2, P.y + 0.8, P.z, 0.25, 0.12, 0.2); // gunner's sight
+        });
+        b.part = 0;
+    }
+    // the reactor on the back: a mounting plate, a caged self-lit core between two armoured caps, radiators
+    {
+        const X = -9.4, Y0 = 5.35, Y1 = 8.45;
+        b.set(DARK, 0);
+        b.box(-7.72, 6.85, 0, 0.24, 1.3, 2.4);
+        b.mirrored((s) => b.box(-8.3, 6.9, s * 0.9, 0.5, 1.2, 0.16)); // web plates
+        b.set(GUN, 0);
+        b.box(-8.4, Y0 + 0.28, 0, 0.6, 0.24, 1.2);
+        b.box(-8.4, Y1 - 0.28, 0, 0.6, 0.24, 1.2);
+        b.set(TP1);
+        b.cyl(X, Y0, 0, 1.15, 1.6, 0.55, 8, "y", true, Math.PI / 8);
+        b.cyl(X, Y1 - 0.55, 0, 1.6, 1.15, 0.55, 8, "y", true, Math.PI / 8);
+        b.set(CORE, 4);
+        b.cyl(X, Y0 + 0.55, 0, 1.2, 1.2, Y1 - Y0 - 1.1, 8, "y", false, Math.PI / 8);
+        b.set(STEEL, 0);
+        objRing(b, X, (Y0 + Y1) / 2 - 0.14, 0, 1.56, 1.2, 0.28, 8, Math.PI / 8);
+        for (let k = 0; k < 4; k++) {
+            const a = k * Math.PI / 2 + Math.PI / 4, c = Math.cos(a), s2 = Math.sin(a);
+            b.set(DKH);
+            b.box(X + c * 1.38, (Y0 + Y1) / 2, s2 * 1.38, 0.17, (Y1 - Y0) / 2 - 0.5, 0.17); // cage ribs
+        }
+        b.set(STEEL, 0);
+        b.cyl(X, Y1, 0, 0.6, 0.5, 0.3, 8, "y", false, Math.PI / 8);
+        b.set(CORE2, 4);
+        b.disc(X, Y1 + 0.3, 0, 0.5, 8, "y", 1, Math.PI / 8);
+        b.mirrored((s) => {
+            b.set(STEEL, 0);
+            b.box(X + 0.1, 6.9, s * 2.15, 0.8, 1.0, 0.14); // radiator
+            b.box(X + 0.1, 6.9, s * 1.8, 0.22, 0.22, 0.3);
+            rod(b, [X + 0.3, Y1 - 0.2, s * 0.9], [-7.0, 8.75, s * 1.3], 0.13, 5); // coolant line to the hull
+            G2(() => {
+                b.set(CORE, 4);
+                for (const y of [6.3, 6.9, 7.5])
+                    b.box(X + 0.1, y, s * 2.3, 0.62, 0.07, 0.015);
+            });
+        });
+        G2(() => {
+            b.set(HAZARD, 0);
+            b.cyl(X, Y1 - 0.2, 0, 1.36, 1.27, 0.12, 8, "y", false, Math.PI / 8);
+        });
+    }
+    for (let i = 1; i < b.d.length; i += VF)
+        b.d[i] += RISE;
+    for (let i = 0; i < src.verts.length; i += VF) { // the Strider's hull, its team-tinted paint (material 1) darkened
+        const k = src.verts[i + 10] > 0.5 && src.verts[i + 10] < 1.5 ? TDARK : 1;
+        for (let j = 0; j < VF; j++)
+            b.d.push(j >= 6 && j <= 8 ? src.verts[i + j] * k : src.verts[i + j]);
+    }
+    return b.build([SG.px, SG.py + RISE, 0], w1_walker_ts_1.WALKER.stance, 0, 0.9);
+}
+// ==== OBJ-END
 /** Which mesh a data type uses: a few named ids, then the armour class. */
 function kindFor(typeId, armourClass, structure) {
     const named = new Map([
@@ -8121,6 +8803,10 @@ const TT = (px, py, r, h, L) => [px + r * 1.3 + L * 1.12, py + h * 0.55, 0]; // 
 exports.MUZZLES = {
     fbturret: [{ pts: [[2.72, exports.FBT.gunY - 0.12, 0.88], [2.72, exports.FBT.gunY - 0.12, -0.88]], turret: true }, { pts: [[4.1, exports.FBT.gunY, 0]], turret: true }], fbwall: [], // ruling 132; designer 21 Nov: machine guns, cannon
     rrstation: [], shieldpod: [],
+    objlaser: [{ pts: [[0, 16, 0]], turret: false }], objcloak: [], objboost: [], // map objectives: the uplink's emitter tip
+    objmortar: [{ pts: OBJ_MORTAR_TIPS, turret: true }], // the twin tubes' ends (the turntable facing +x)
+    objtitan: [{ pts: CHIN, turret: false }, { pts: [TT(SG.px, SG.py, SG.r, SG.h, SG.L)], turret: true }, { pts: AA, turret: true }], // the Titan: the Strider's own muzzles (the shoulder cannon's tip: TITAN_POD_TIP)
+    titan: [{ pts: CHIN, turret: false }, { pts: [TT(SG.px, SG.py, SG.r, SG.h, SG.L)], turret: true }, { pts: AA, turret: true }],
     aapod: [{ pts: [[3.3, 4.9, 0.32], [3.3, 4.9, -0.32]], turret: true }], // designer 21 Nov: twin flak barrels (keep in step with buildings.json flak-turret-pod muzzles)
     droppod: [{ pts: [[exports.DP.gunTip, exports.DP.gunY, exports.DP.gunZ], [exports.DP.gunTip, exports.DP.gunY, -exports.DP.gunZ]], turret: true }, { pts: [[2.98, 5.12, exports.DP.podZ]], turret: true }], // ruling 130: twin guns; designer 21 Nov: a cannon (was 4 rocket tubes)
     bike: [{ pts: [[2.3, 0.45, 0.42], [2.3, 0.45, -0.42]], turret: false }, { pts: [[0.45, 1.4, 0]], turret: false }],
@@ -8177,7 +8863,7 @@ exports.COCKPITS = {
     artillery: { driver: [0.3, 1.95 + CUPOLA_H / 2, 0] },
     flak: { driver: [0.3, 1.9, 0] },
     heavy: { driver: [0.0, 1.85 + 0.95 + CUPOLA_H / 2, 0] },
-    siege: { driver: [6.9, 5.6, 0] }, // W2: in the head module behind its vision slit, on the data's driver zone
+    siege: { driver: [6.9, 5.6, 0] }, titan: { driver: [6.9, 5.6, 0] }, objtitan: { driver: [6.9, 5.6, 0] }, // the Titan: the Strider's seat // W2: in the head module behind its vision slit, on the data's driver zone
     air: { driver: [2.2, 1.22, 0] },
     infantry: { driver: null },
     economy: { driver: [0.3, 2.3, 0] }, // C8: raised cab at the data's driver zone

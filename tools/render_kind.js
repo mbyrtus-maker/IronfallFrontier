@@ -41,8 +41,8 @@ if (kind === "mech" || kind === "mechwalk") {
         T.push(...tris(leg, legXf(h, reach, drop, W.legScale)));
     });
 }
-else if (kind === "siege") {
-    T = tris(M.buildKind("siege", lo));
+else if (kind === "siege" || kind === "titan" || kind === "objtitan") {
+    T = tris(M.buildKind(kind, lo));
     const leg = M.buildKind("sleg", lo), W = WK.WALKER, k = W.legScale ?? 1;
     W.hips.forEach((h, i) => { const f = W.feet[i], dx = f[0] - h[0], dz = f[1] - h[2]; T.push(...tris(leg, legXfY(h, Math.hypot(dx, dz), -h[1], k, Math.atan2(dz, dx)))); });
 }
