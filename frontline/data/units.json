@@ -42,7 +42,14 @@
         ],
         "extraWeapons": [
           "dart-shadower"
-        ], "extraMuzzles": [[1.25, 1.09, 0.62]]
+        ],
+        "extraMuzzles": [
+          [
+            1.25,
+            1.09,
+            0.62
+          ]
+        ]
       }
     ],
     "weapons": [],
@@ -1001,9 +1008,9 @@
       "ore": 220,
       "gas": 90
     },
-    "hp": 2000,
-    "shield": 1800,
-    "speed": 80,
+    "hp": 1500,
+    "shield": 1200,
+    "speed": 62,
     "turnRate": 1.2,
     "signature": 2.2,
     "sensorRange": 250,

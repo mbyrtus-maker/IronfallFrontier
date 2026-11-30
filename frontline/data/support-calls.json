@@ -390,7 +390,7 @@
       "category": "supply",
       "requires": [],
       "delaySeconds": 12,
-      "cooldownSeconds": 360,
+      "cooldownSeconds": 420,
       "params": {
         "deliversUnit": "gunship"
       }

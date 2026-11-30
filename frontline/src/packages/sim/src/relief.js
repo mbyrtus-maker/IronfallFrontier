@@ -144,6 +144,7 @@ class Relief {
     basins = [];
     mc;
     mirror;
+    pointMirror = false;
     cellM = 50;
     /** Volcanic cones (centre, radius) in map coordinates (folded side). */
     cones = [];
@@ -154,10 +155,13 @@ class Relief {
         this.seed = (Math.imul(inp.seed | 0, 7919) + (D.seed | 0)) | 0;
         this.mirror = !!inp.mirror && inp.mirror.axis === "x";
         this.mc = this.mirror ? inp.mirror.centre : 0;
+        // designer 30 Nov (Frontline lane maps): point symmetry about the centre, (x, z) -> (S - x, S - z)
+        this.pointMirror = !!inp.mirror && inp.mirror.type === "point";
         const byId = new Map(inp.points.map((p, i) => [p.id, i]));
         // pads: height by point type + a jitter hashed from the folded position (mirror pairs get the same height)
         for (const p of inp.points) {
-            const fx = Math.round(this.fold(p.x)), j = (hash2(fx, Math.round(p.z), this.seed ^ 0x51a) - 0.5) * 2 * D.levelJitterMetres;
+            const pf = this.pointMirror && p.x + p.z > this.mapSize, fx = Math.round(pf ? this.mapSize - p.x : this.fold(p.x)), fz = Math.round(pf ? this.mapSize - p.z : p.z);
+            const j = (hash2(fx, fz, this.seed ^ 0x51a) - 0.5) * 2 * D.levelJitterMetres;
             this.pads.push({ x: p.x, z: p.z, r: p.radius + D.padMarginMetres, h: D.floorMetres + (D.levels[p.type] ?? 0) + j });
         }
         // corridors along the links, each once, bent like g1-terrain trackSegments (the worn tracks stay in the corridor)
@@ -266,8 +270,8 @@ class Relief {
         this.cellM = cm;
     }
     /** Height at (x, z) in metres (defined everywhere). */
-    height(x0, z) {
-        const D = this.def, x = this.fold(x0), seed = this.seed;
+    height(x0, z0) {
+        const D = this.def, pf = this.pointMirror && x0 + z0 > this.mapSize, x = pf ? this.mapSize - x0 : this.fold(x0), z = pf ? this.mapSize - z0 : z0, seed = this.seed;
         // floor blend over every feature: weight 1 inside, falling with the distance beyond its edge
         // a faint background floor (mid level) so the blend is defined far from every feature (map corners, beyond the map)
         let wsum = 1e-9, hsum = 1e-9 * (D.floorMetres + (D.levels["chokepoint"] ?? 0)), emin = Infinity, padIn = 0;
@@ -426,7 +430,7 @@ function scenarioRelief(data, planetId, mapSize, map, layer, seed = exports.RELI
     const def = reliefPlanet(data, planetId);
     if (!def)
         return null;
-    return new Relief({ mapSize, def, seed, points: (map.points ?? []), mirror: map.mirror ?? null, layer: layer ?? null });
+    return new Relief({ mapSize, def, seed, points: [...(map.points ?? []), ...(map.reliefPads ?? [])], mirror: map.mirror ?? null, layer: layer ?? null }); // (reliefPads: lane bends and objective sites, not strategic points)
 }
 /**
  * T1: the sim's relief step rule (Sim.slopeOk without the hop: Nav.slopeStepOk on the slope bits of the pathfinding
