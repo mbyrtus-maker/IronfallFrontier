@@ -3997,6 +3997,18 @@ $("introBtn").addEventListener("click", () => { // Frontline: replay the opening
     lockPointer();
 });
 $("againBtn").addEventListener("click", () => restartMatch());
+let menuArmed = 0;
+$("menuBtn")?.addEventListener("click", () => { // designer 29 Nov: back to the start screen (a fresh page: the match ends); a second click confirms
+    const b = $("menuBtn"), now = performance.now();
+    if (now - menuArmed > 4000) {
+        menuArmed = now;
+        b.innerHTML = `CLICK AGAIN TO LEAVE<small>${mp.shared() ? "your co-op guests will be disconnected" : "this match ends"}</small>`;
+        setTimeout(() => { if (performance.now() - menuArmed >= 4000) b.innerHTML = "MAIN MENU<small>leave this match for the start screen</small>"; }, 4100);
+        return;
+    }
+    try { mp.close?.(); } catch { /* ignore */ }
+    location.reload();
+});
 $("restartBtn").addEventListener("click", () => { if (pauseOn)
     setPause(false); restartMatch(); });
 /** C3 item 5: the enemy commander's difficulty (start, pause and end screens); it applies at the next start or restart. */
@@ -11848,11 +11860,11 @@ function flPilotKill(e) {
         flLastKiller.delete(sn);
     }
     else if (shooter === pilotId && victim !== pilotId) {
-        const name = vn ?? (playerName(victim) || "pilot");
-        if (vn) {
-            flLastKiller.set(vn, true);
-            sayLine(vn, "died", 900);
-        }
+        if (!vn)
+            return; // designer 29 Nov: only the named AI pilots are worth a taunt
+        const name = vn;
+        flLastKiller.set(vn, true);
+        sayLine(vn, "died", 900);
         tauntTarget = { pid: victim, name, bot: !!vn };
         tauntOpenUntil = 0;
         tauntHint(`<span class="tk">.</span> taunt ${esc(name)}`);
