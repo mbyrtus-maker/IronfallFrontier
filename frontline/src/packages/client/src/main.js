@@ -696,7 +696,7 @@ function sendInit() {
     // C4: the enemy's defences (Gun Towers, ...) are not part of the known layout: they show once seen
     if ((0, scenario_ts_1.isSkirmish)(config.scenario, config.units))
         structMem.seed((0, battles_ts_1.battleOf)(config.battle).scenario.spawns.filter((sp) => sp.team !== 0 && cd.typeIds.includes(sp.type) && cd.tStructure[cd.typeIds.indexOf(sp.type)] && !DEFENCE.has(sp.type)).map((sp) => ({ type: cd.typeIds.indexOf(sp.type), team: sp.team, x: sp.x, z: sp.z, yaw: Math.PI })));
-    send({ t: "init", data, planetId: PLANET, mapSize: MAP_SIZE, seed: simSeed, heightmap: { cellSize: hm.cellSize, cols: hm.cols, rows: hm.rows, heights }, units: config.units, capped: CAPPED, scenario: config.scenario, showcaseFire: config.showcaseFire, difficulty, battle: config.battle, kit: isFrontline() ? flKit : null }, [heights.buffer]);
+    send({ t: "init", data, planetId: PLANET, mapSize: MAP_SIZE, seed: simSeed, traitSeed: (Math.random() * 4294967296) >>> 0, heightmap: { cellSize: hm.cellSize, cols: hm.cols, rows: hm.rows, heights }, units: config.units, capped: CAPPED, scenario: config.scenario, showcaseFire: config.showcaseFire, difficulty, battle: config.battle, kit: isFrontline() ? flKit : null }, [heights.buffer]);
     flApplyNames(); // Frontline: keys 1 and 2 show the kit's weapons
     progression_ui_ts_1.c7a.beginMatch(); // C7a hook
     d1_cheats_ts_1.d1.newMatch(); // D1 hook
@@ -2801,7 +2801,7 @@ function flBotDoing(st, mode) {
 let flTeamRows = () => {
     if (!flBotsNow.length)
         return "";
-    const row = (q) => `<div class="tm"><span><b>${q[1]}</b> ${FL_LANES[q[4]] ?? ""}</span><span>${flBotDoing(q[5], q[6])}${q[8] >= 0 ? ` · ${q[8]}%` : ""}</span></div>`;
+    const row = (q) => `<div class="tm"><span><b>${q[1]}</b>${q[12] ? ` <i class="trait">${(0, talk_1.voiceOf)(q[1], q[12])?.title ?? q[12]}</i>` : ""} ${FL_LANES[q[4]] ?? ""}</span><span>${flBotDoing(q[5], q[6])}${q[8] >= 0 ? ` · ${q[8]}%` : ""}</span></div>`;
     const mine = flBotsNow.filter((q) => q[2] === 0), foe = flBotsNow.filter((q) => q[2] !== 0);
     return `<div class="ps">YOUR SQUAD</div>${mine.map(row).join("")}<div class="ps">HEGEMONY PILOTS</div><div class="pn">${foe.map((q) => `${q[1]}${q[5] === "dead" ? " (down)" : ""}`).join(" · ")}</div>`;
 };
@@ -11745,11 +11745,13 @@ function callImpactFx(kind, e, y) {
 let tauntTarget = null, tauntOpenUntil = 0, tauntSeed = 0;
 const flLastKiller = new Map(); // bot name -> it was last killed by me (revenge lines)
 function botNameOf(pid) { const q = flBotsNow.find((r) => r[0] === pid); return q ? q[1] : null; }
+function botTraitOf(name) { const q = flBotsNow.find((r) => r[1] === name); return q ? q[12] : undefined; }
 function sayLine(name, what, delayMs = 0) {
-    const line = (0, talk_1.botLine)(name, what, tauntSeed++ * 7 + name.length);
+    const trait = botTraitOf(name);
+    const line = (0, talk_1.botLine)(name, what, tauntSeed++ * 7 + name.length, trait);
     if (!line)
         return;
-    const P = talk_1.PERSONAS[name];
+    const P = (0, talk_1.voiceOf)(name, trait);
     setTimeout(() => { notify(`${name.toUpperCase()}${P ? ` · ${P.title}` : ""}: “${line}”`, "talk"); snd.ui("click"); }, delayMs);
 }
 function flPilotKill(e) {

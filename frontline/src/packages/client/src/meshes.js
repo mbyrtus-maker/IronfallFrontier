@@ -6868,7 +6868,9 @@ class UpKit {
     /** A bevelled block on the quad Q (on a surface with the normal N), th proud: 10 triangles. Returns the plate { F, N, part, c }. */
     slab(Q, N, th, bev, col, mat, side, part) {
         const b = this.b, cen = qc(Q), U = vnorm(vsub(Q[1], Q[0])), V = vnorm(vsub(Q[3], Q[0])), sg = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
-        const F = Q.map((p, i) => vadd(vadd(p, vmul(N, th)), vadd(vmul(U, sg[i][0] * bev), vmul(V, sg[i][1] * bev))));
+        let F = Q.map((p, i) => vadd(vadd(p, vmul(N, th)), vadd(vmul(U, sg[i][0] * bev), vmul(V, sg[i][1] * bev))));
+        const fc = qc(F);
+        F = F.map((p) => vsub(p, vmul(N, vdot(vsub(p, fc), N)))); // a flat face, whatever the twist of the surface under it
         const B = Q.map((p) => vsub(p, vmul(N, 0.012 * this.s))), ins = vsub(cen, N);
         b.set(col, mat, part);
         b.poly(F, ins);
@@ -7172,8 +7174,10 @@ class UpKit {
             const cut = o.cut ?? 0.1 * s; // the lower corners are cut
             b.poly([P(a, yF + th * 0.6, z1 + th), P(c, yF + th * 0.6, z1 + th), P(c, yBot + cut, z1 + th), P(c - cut, yBot, z1 + th), P(a + cut, yBot, z1 + th), P(a, yBot + cut, z1 + th)], ins);
             b.set(upShade(UP_PLATE2, exports.EDGE_DARK), 1, 0);
-            b.poly([P(a, yTop, zt), P(a, yF + th * 0.6, z1 + th), P(a, yBot + cut, z1 + th), P(a, yBot + cut, z1), P(a, yF - th, z1), P(a, yTop - th * 1.6, zt)], [(a + c) / 2, yF, side * z1]);
-            b.poly([P(c, yTop, zt), P(c, yF + th * 0.6, z1 + th), P(c, yBot + cut, z1 + th), P(c, yBot + cut, z1), P(c, yF - th, z1), P(c, yTop - th * 1.6, zt)], [(a + c) / 2, yF, side * z1]);
+            for (const x of [a, c]) {
+                b.poly([P(x, yTop, zt), P(x, yF + th * 0.6, z1 + th), P(x, yF - th, z1), P(x, yTop - th * 1.6, zt)], [(a + c) / 2, yF, side * z1]);
+                b.poly([P(x, yF + th * 0.6, z1 + th), P(x, yBot + cut, z1 + th), P(x, yBot + cut, z1), P(x, yF - th, z1)], [(a + c) / 2, yF, side * z1]);
+            }
             b.poly([P(a + cut, yBot, z1 + th), P(c - cut, yBot, z1 + th), P(c - cut, yBot, z1), P(a + cut, yBot, z1)], [(a + c) / 2, yBot + 1, side * z1]);
             const F = [P(a, yBot, z1 + th), P(c, yBot, z1 + th), P(c, yF, z1 + th), P(a, yF, z1 + th)], N = [0, 0, side], Pl = { F: side > 0 ? F : [F[1], F[0], F[3], F[2]], N, part: 0, c: qc(F) };
             if (o.name)
@@ -7195,7 +7199,7 @@ class UpKit {
     trim(P, edge = 2, wd = 0.07 * this.s, a = 0.06, c = 0.94, inset = 0.5) {
         if (!P)
             return;
-        const b = this.b, F = P.F, L = edge % 2 ? Math.hypot(...vsub(F[1], F[0])) : Math.hypot(...vsub(F[3], F[0])), k0 = (wd * inset) / L, k1 = k0 + wd / L, o = vmul(P.N, 0.03);
+        const b = this.b, F = P.F, L = edge % 2 ? Math.hypot(...vsub(F[1], F[0])) : Math.hypot(...vsub(F[3], F[0])), k0 = (wd * inset) / L, k1 = k0 + wd / L, o = vmul(P.N, 0.062); // clear of the rivets
         const q = edge === 0 ? [[a, k0], [c, k0], [c, k1], [a, k1]] : edge === 2 ? [[a, 1 - k1], [c, 1 - k1], [c, 1 - k0], [a, 1 - k0]] : edge === 3 ? [[k0, a], [k1, a], [k1, c], [k0, c]] : [[1 - k1, a], [1 - k0, a], [1 - k0, c], [1 - k1, c]];
         b.set([1, 1, 1], 2, P.part);
         b.poly(q.map(([u, v]) => vadd(qp(F, u, v), o)), vsub(P.c, P.N));
@@ -7287,7 +7291,7 @@ function upClear(mesh, T) {
             const m = vmul(vadd(vadd(A[0], A[1]), A[2]), 1 / 3), r = Math.max(...A.map((p) => Math.hypot(p[0] - m[0], p[1] - m[1], p[2] - m[2])));
             let push = 0;
             for (const B of T) {
-                if (N[0] * B.n[0] + N[1] * B.n[1] + N[2] * B.n[2] < 0.9995)
+                if (N[0] * B.n[0] + N[1] * B.n[1] + N[2] * B.n[2] < 0.9985)
                     continue;
                 const gap = vdot(B.n, vsub(m, B.m));
                 if (Math.abs(gap) >= DF_OFF - 1e-4 || Math.hypot(m[0] - B.m[0], m[1] - B.m[1], m[2] - B.m[2]) > r + B.r)
@@ -7314,7 +7318,7 @@ function upClear(mesh, T) {
 /**
  * Shared by the hover vehicles with skirt plates: the flank plates, laid on the old skirt plates at grade 2 and riding on
  * the new, deeper skirts from grade 3; reactive bricks on the front skirts (4); the lit trim and the rank chevron on the
- * middle skirt (5). K: sx0, sx1, sT, sB the skirts; px the two flank plates' x at grade 2, py, pw, ph their height and size.
+ * middle skirt (5). K: lite (a small vehicle: fewer rivets and bricks, for its triangle budget), sx0, sx1, sT, sB the skirts; px the two flank plates' x at grade 2, py, pw, ph their height and size.
  */
 function upFlanks(U, g, K) {
     const SK = (m, k) => U.P[`skirt${m > 0 ? "R" : "L"}${k}`];
@@ -7323,7 +7327,7 @@ function upFlanks(U, g, K) {
     U.mir((m) => {
         for (const k of [0, 2]) {
             const p = g >= 3 ? U.blocks(SK(m, k), 1, 1, 0.06, 0.94, 0.5, 0.94, 0.05 * U.s, UP_PLATE)[0] : U.plate([K.px[k / 2], K.py, m * 4], [0, 0, -m], K.pw, K.ph);
-            U.rivets(p, [[0.06, 0.2], [0.94, 0.2], [0.06, 0.8], [0.94, 0.8]]);
+            U.rivets(p, K.lite ? [[0.06, 0.5], [0.94, 0.5]] : [[0.06, 0.2], [0.94, 0.2], [0.06, 0.8], [0.94, 0.8]]);
             U.P[`side${m}${k}`] = p;
         }
         if (g >= 4)
@@ -7339,19 +7343,22 @@ function upFlanks(U, g, K) {
  * Shared by the hover tanks: the glacis plate (grade 2) and the row of reactive bricks ahead of it (4), a strip on the
  * upper flank aft of the team stripe (2) and a brick forward of it (4), then upFlanks. K: gx, gw, gz the glacis plate's
  * centre x, length and width, gy a height above the glacis and under the gun; ex, ew the brick row; fn the upper
- * flank's inward normal (y, z), fc its centre (y, z), fa / ff the x of the strip and of the brick; and upFlanks' values.
+ * flank's inward normal (y, z), fc its centre (y, z), fa / ff the x of the strip and of the brick (fa left out: no strip);
+ * and upFlanks' values.
  */
 function upTankHull(U, g, K) {
     const gl = U.plate([K.gx, K.gy, 0], [0, -1, 0], K.gw, K.gz, { name: "glacis", from: 0, cover: 0.08 * U.s });
-    U.rivets(gl, [[0.1, 0.06], [0.9, 0.06], [0.1, 0.94], [0.9, 0.94], [0.5, 0.06], [0.5, 0.94]]);
-    U.mir((m) => {
-        const f = U.plate([K.fa, K.fc[0], m * K.fc[1]], [0, -K.fn[0], -K.fn[1] * m], K.fw ?? 0.95, K.fh ?? 0.26, { name: "flank" + m, col: UP_PLATE2 });
-        U.rivets(f, [[0.08, 0.5], [0.92, 0.5]]);
-    });
+    U.rivets(gl, K.lite ? [[0.1, 0.06], [0.9, 0.06], [0.1, 0.94], [0.9, 0.94]] : [[0.1, 0.06], [0.9, 0.06], [0.1, 0.94], [0.9, 0.94], [0.5, 0.06], [0.5, 0.94]]);
+    if (K.fa !== undefined)
+        U.mir((m) => {
+            const f = U.plate([K.fa, K.fc[0], m * K.fc[1]], [0, -K.fn[0], -K.fn[1] * m], K.fw ?? 0.95, K.fh ?? 0.26, { name: "flank" + m, col: UP_PLATE2 });
+            U.rivets(f, [[0.08, 0.5], [0.92, 0.5]]);
+        });
     upFlanks(U, g, K);
     if (g >= 4) {
         U.era([K.ex, K.gy, 0], [0, -1, 0], K.ew, K.gz, 1, K.en ?? 5, { from: 0, cover: 0.08 * U.s, tol: 0.1 * U.s });
-        U.mir((m) => U.era([K.ff, K.fc[0], m * K.fc[1]], [0, -K.fn[0], -K.fn[1] * m], 0.4, K.fh ?? 0.26, 1, 1));
+        if (!K.lite)
+            U.mir((m) => U.era([K.ff, K.fc[0], m * K.fc[1]], [0, -K.fn[0], -K.fn[1] * m], 0.4, K.fh ?? 0.26, 1, 1));
     }
     if (g >= 5) {
         U.trim(gl, 3);
@@ -7384,31 +7391,29 @@ function upLancer(U, g) {
     U.pennant(-1.0, 0, 1.3);
 }
 /** Hammer (mortar carrier) and Flak: the medium hover hull. */
-function upMediumHull(U, g) {
-    upTankHull(U, g, { gx: 3.08, gy: 1.6, gw: 0.56, gz: 2.2, ex: 3.56, ew: 0.3, sx0: -3.3, sx1: 2.85, sT: 0.92, sB: 0.16, px: [-2.0, 1.6], py: 0.62, pw: 1.45, ph: 0.38, fn: [0.707, 0.707], fc: [1.115, 1.815], fa: -2.65, ff: 2.5, fh: 0.3 });
+function upMediumHull(U, g, lite) {
+    upTankHull(U, g, { lite, gx: 3.08, gy: 1.6, gw: 0.56, gz: 2.2, ex: 3.56, ew: 0.3, sx0: -3.3, sx1: 2.85, sT: 0.92, sB: 0.16, px: [-2.0, 1.6], py: 0.62, pw: 1.45, ph: 0.38, fn: [0.707, 0.707], fc: [1.115, 1.815], fa: -2.65, ff: 2.5, fh: 0.3 });
 }
 function upHammer(U, g) {
-    upMediumHull(U, g);
+    upMediumHull(U, g, true);
     U.mir((m) => {
-        const t = U.plate([0.25, 2.3, m * 3], [0, 0, -m], 0.9, 0.5, { name: "ring" + m, cover: 0.08 });
+        const t = U.plate([0.25, 2.3, m * 3], [0, 0, -m], 0.9, 0.5, { name: "ring" + m, cover: 0.08, tol: 0.18 });
         U.rivets(t, [[0.08, 0.12], [0.92, 0.12], [0.08, 0.88], [0.92, 0.88]]);
     });
     U.patch([1.7, 1.7, 0.25], [0, -1, 0], 0.5, 0.4, -0.25, { from: 0 });
-    U.patch([-2.6, 1.3, -3], [0, 0, 1], 0.6, 0.3, 0.1);
     if (g < 3)
         return;
     U.mast(-3.1, 1.15, 1.7);
     U.crate(-2.5, -0.5, 0.45, 0.22, 0.34, -0.1);
-    U.jerry(-1.9, 0.5, 2, Math.PI / 2);
-    U.reel(1.7, -1.1, 0.3, 0.2, "z");
+    U.jerry(-1.9, 0.5, 1, Math.PI / 2);
     if (g < 4)
         return;
     U.era([3, 1.76, 0], [-1, 0, 0], 0.8, 0.24, 2, 1);
     U.mir((m) => {
-        U.era([0.85, 1.83, m * 0.85], [-0.7, 0, -0.7 * m], 0.8, 0.18, 2, 1);
+        U.era([0.85, 1.83, m * 0.85], [-0.7, 0, -0.7 * m], 0.8, 0.18, 2, 1, { tol: 0.12 });
         U.blocks(U.P["ring" + m], 2, 1, m > 0 ? 0.04 : 0.4, m > 0 ? 0.6 : 0.96, 0.1, 0.9);
-        U.smoke([-0.3, 2.3, m * 3], [0, 0, -m], 3);
-        U.cage([-5, 0.95, m * 1.15], [1, 0, 0], 1.0, 0.8, 4);
+        U.smoke([-0.3, 2.3, m * 3], [0, 0, -m], 2, { sides: 4 });
+        U.cage([-5, 0.95, m * 1.15], [1, 0, 0], 1.0, 0.8, 3);
     });
     if (g < 5)
         return;
@@ -7419,7 +7424,7 @@ function upHammer(U, g) {
 function upFlak(U, g) {
     upMediumHull(U, g);
     U.mir((m) => U.plate([0.5, 2.36, m * 3], [0, 0, -m], 0.8, 0.32, { name: "cab" + m, cover: 0.08 }));
-    U.plate([-3, 2.0, 0], [1, 0, 0], 1.4, 0.7, { name: "cabrear", cover: 0.08 });
+    U.plate([-3, 2.2, 0], [1, 0, 0], 1.2, 0.56, { name: "cabrear", cover: 0.08 });
     U.patch([1.7, 1.7, 0.25], [0, -1, 0], 0.5, 0.4, -0.25, { from: 0 });
     U.patch([-2.6, 1.3, -3], [0, 0, 1], 0.6, 0.3, 0.1);
     if (g < 3)
@@ -7444,30 +7449,28 @@ function upFlak(U, g) {
 }
 /** Salvo (rocket tank). */
 function upSalvo(U, g) {
-    upTankHull(U, g, { gx: 2.82, gy: 1.6, gw: 0.56, gz: 2.1, ex: 3.3, ew: 0.3, sx0: -3.1, sx1: 2.65, sT: 0.88, sB: 0.16, px: [-1.87, 1.47], py: 0.6, pw: 1.35, ph: 0.38, fn: [0.66, 0.75], fc: [1.07, 1.75], fa: -2.5, ff: 2.2, fh: 0.28 });
+    upTankHull(U, g, { gx: 2.82, gy: 1.6, gw: 0.56, gz: 2.1, ex: 3.3, ew: 0.3, sx0: -3.1, sx1: 2.65, sT: 0.88, sB: 0.16, px: [-1.87, 1.47], py: 0.6, pw: 1.35, ph: 0.38, fn: [0.66, 0.75], fc: [1.07, 1.75], lite: true, en: 4 });
     U.mir((m) => {
         U.plate([0.2, 2.75, m * 3], [0, 0, -m], 2.3, 0.56, { name: "pod" + m, cover: 0.08 });
-        U.rivets(U.P["pod" + m], [[0.04, 0.15], [0.96, 0.15], [0.04, 0.85], [0.96, 0.85], [0.5, 0.15], [0.5, 0.85]]);
     });
     U.patch([1.7, 1.7, 0.25], [0, -1, 0], 0.5, 0.4, -0.25, { from: 0 });
-    U.patch([-2.6, 1.2, -3], [0, 0, 1], 0.6, 0.3, 0.1);
     if (g < 3)
         return;
     U.mast(-3.0, 1.2, 1.7);
     U.crate(-2.3, 0.35, 0.36, 0.2, 0.3, 0.1);
-    U.jerry(-2.4, -0.55, 2, 0);
+    U.jerry(-2.4, -0.55, 1, 0);
     if (g < 4)
         return;
     U.mir((m) => {
         U.era([1.2, 2.12, m * 0.4], [-0.85, -0.52, 0], 0.4, 0.4, 1, 1, { tol: 0.3, cover: 0.1 });
-        U.blocks(U.P["pod" + m], 3, 1, m > 0 ? 0.03 : 0.42, m > 0 ? 0.58 : 0.97, 0.12, 0.88);
-        U.smoke([-0.75, 1.95, m * 3], [0, 0, -m], 3);
+        U.blocks(U.P["pod" + m], 2, 1, m > 0 ? 0.03 : 0.5, m > 0 ? 0.5 : 0.97, 0.12, 0.88);
+        U.smoke([-0.75, 1.95, m * 3], [0, 0, -m], 2, { sides: 4 });
     });
-    U.cage([-5, 0.9, 0], [1, 0, 0], 2.9, 0.78, 4);
+    U.cage([-5, 0.9, 0], [1, 0, 0], 2.9, 0.78, 3);
     if (g < 5)
         return;
     U.mir((m) => U.trim(U.P["pod" + m], 2, 0.05));
-    U.shield(1.5, 2.3, 0, 0.26, 0.42, 2);
+    U.shield(1.5, 2.26, 0, 0.17, 0.42, 2);
     U.pennant(-0.95, 0.45, 1.5);
 }
 /** Bastion (heavy hover tank): the flank plates go on the bolted side armour, the skirts hang under them. */
@@ -7483,13 +7486,13 @@ function upBastion(U, g) {
         U.spaced([-0.1, 2.34, m * 3], [0, 0, -m], 1.2, 0.56, { name: "cheek" + m });
     });
     U.patch([2.6, 2.0, -1.2], [0, -1, 0], 0.6, 0.45, 0.2, { from: 0 });
-    U.patch([-5, 1.62, 0.45], [1, 0, 0], 0.7, 0.36, -0.1);
+    U.patch([-3.3, 1.28, 4], [0, 0, -1], 0.5, 0.2, 0.08, { cover: 0.1 });
     if (g < 3)
         return;
     U.mir((m) => U.skirt(m, -3.7, 3.3, 0.56, 0.1, 4, { name: "skirt" }));
     U.mast(-4.0, 0, 2.0);
     U.crate(-3.1, 0.75, 0.5, 0.25, 0.4, 0.1);
-    U.jerry(-3.5, -0.2, 3, Math.PI / 2);
+    U.jerry(-3.5, -0.2, 2, Math.PI / 2);
     U.reel(-2.9, -1.0, 0.34, 0.22, "x");
     if (g < 4)
         return;
@@ -7511,7 +7514,7 @@ function upBastion(U, g) {
         U.trim(U.P["cheek" + m], 2, 0.06);
         U.chevron(null, null, 0, 3, { on: U.square(U.P[`side${m}1`], 1.3) });
     });
-    U.shield(2.0, 2.37, 0, 0.45, 0.8, 2);
+    U.shield(2.0, 2.3, 0, 0.36, 0.8, 2);
     U.pennant(-1.7, 0, 1.6);
 }
 /** Dart (scout): no turret; the kit goes on the hull, the nacelles and the tail fins. */
@@ -7524,7 +7527,6 @@ function upDart(U, g) {
         const n = U.plate([1.35, 0.62, m * 3], [0, 0, -m], 0.8, 0.26, { name: "nose" + m, col: UP_PLATE2, cover: 0.1 });
         U.rivets(n, [[0.1, 0.5], [0.9, 0.5]]);
     });
-    U.patch([2.1, 1.0, 0], [0, -1, 0], 0.3, 0.22, 0.3, { from: 0 });
     if (g < 3)
         return;
     U.mir((m) => U.skirt(m, -2.3, 0.1, 0.5, 0.2, 2, { name: "skirt" }));
@@ -7534,7 +7536,7 @@ function upDart(U, g) {
         return;
     U.mir((m) => {
         U.blocks(U.P["nose" + m], 2, 1, 0.04, 0.96, 0.08, 0.92, 0.08);
-        U.blocks(U.P["pod" + m], 3, 1, m > 0 ? 0.5 : 0.02, m > 0 ? 0.98 : 0.5, 0.08, 0.92, 0.07);
+        U.blocks(U.P["pod" + m], 2, 1, m > 0 ? 0.6 : 0.02, m > 0 ? 0.98 : 0.4, 0.08, 0.92, 0.07);
         U.blocks(SK(m, 1), 2, 1, 0.06, 0.94, 0.12, 0.8, 0.07);
         U.smoke([-1.25, 1.4, m * 0.36], [0, -1, 0], 2, { from: 0, fwd: [0.4, 0, m], sides: 4, size: 0.9 });
     });
@@ -7564,14 +7566,13 @@ function upCarrier(U, g) {
         return;
     U.mast(-3.7, 1.05, 1.7);
     U.crate(-1.2, 0.72, 0.42, 0.2, 0.3, 0.08);
-    U.jerry(-0.4, 0.95, 2, 0);
-    U.reel(-1.85, -1.0, 0.28, 0.18, "z");
+    U.jerry(-0.4, 0.95, 1, 0);
     if (g < 4)
         return;
     U.mir((m) => {
-        U.blocks(U.P["bow" + m], 2, 2, 0.04, 0.96, 0.06, 0.94);
+        U.blocks(U.P["bow" + m], 2, 1, 0.04, 0.96, 0.06, 0.94);
         U.blocks(U.P[`top${m}1`], 4, 1, 0.5, 0.98, 0.1, 0.9, 0.09);
-        U.smoke([0.8, 2.62, m * 3], [0, 0, -m], 3, { size: 0.8 });
+        U.smoke([0.8, 2.62, m * 3], [0, 0, -m], 2, { size: 0.8, sides: 4 });
     });
     U.cage([-6, 1.3, 0], [1, 0, 0], 2.5, 1.3, 5);
     if (g < 5)
@@ -7598,7 +7599,6 @@ function upWasp(U, g) {
     U.mir((m) => U.spaced([1.1, 0.45, m * 6], [0, 0, -m], 0.8, 0.42, { name: "pod" + m, so: 0.03, th: 0.05, legs: [[-0.6, 0], [0.6, 0]] }));
     U.mast(-4.4, 0, 0.8);
     U.crate(-0.4, 1.3, 0.26, 0.11, 0.2, 0);
-    U.jerry(-0.5, -1.3, 2, 0);
     if (g < 4)
         return;
     U.mir((m) => {
@@ -7629,12 +7629,15 @@ function upMule(U, g) {
         const f = U.plate([1.8, 0.5, m * 3], [0, 0, -m], 1.1, 0.56, { name: "fore" + m, cover: 0.08, tol: 0.1 });
         for (const p of [a, f])
             U.rivets(p, [[0.07, 0.12], [0.93, 0.12], [0.07, 0.88], [0.93, 0.88]]);
-        U.plate([1.6, 1.65, m * 1.05], [0, -0.707, -0.707 * m], 1.2, 0.26, { name: "brow" + m, col: UP_PLATE2, cover: 0.08, tol: 0.1, from: 0.5 });
+        U.plate([1.6, 1.65, m * 1.05], [0, -0.707, -0.707 * m], 1.2, 0.26, { name: "brow" + m, col: UP_PLATE2, cover: 0.08, tol: 0.16, from: 0.5 });
+        U.plate([3.25, 0.7, m * 3], [0, 0, -m], 0.8, 0.3, { name: "nose" + m, cover: 0.12, tol: 0.12 });
     });
     U.patch([-2.6, 2.4, -0.5], [0, -1, 0], 0.5, 0.4, 0.2, { from: 0, cover: 0.1 });
     if (g < 3)
         return;
-    U.mir((m) => U.spaced([3, 1.72, m * 3.4], [-1, 0, 0], 0.62, 0.5, { name: "pod" + m, so: 0.04, legs: [[0, -0.7], [0, 0.7]], reach: 0.3 }));
+    U.mir((m) => {
+        U.spaced([3, 1.72, m * 3.4], [-1, 0, 0], 0.62, 0.5, { name: "pod" + m, so: 0.04, legs: [[0, -0.7], [0, 0.7]], reach: 0.3 });
+    });
     U.mast(-2.9, 0.55, 1.1);
     U.crate(0.7, -0.4, 0.3, 0.15, 0.24, 0.1, OLIVE, { top: 2.6 });
     U.jerry(0.6, 0.4, 2, Math.PI / 2, { top: 2.6 });
@@ -7642,6 +7645,8 @@ function upMule(U, g) {
         return;
     U.mir((m) => {
         U.blocks(U.P["fore" + m], 3, 2, 0.03, 0.97, 0.05, 0.95, 0.09);
+        U.blocks(U.P["brow" + m], 4, 1, 0.03, 0.97, 0.1, 0.9, 0.08);
+        U.blocks(U.P["nose" + m], 2, 1, 0.04, 0.96, 0.1, 0.9, 0.08);
         U.smoke([-3.5, 1.5, m * 3], [0, 0, -m], 3, { fwd: [-1, 0, 0], size: 0.9 });
     });
     U.blocks(roof, 1, 4, 0.6, 0.98, 0.04, 0.96, 0.09);
@@ -7667,6 +7672,8 @@ function upGunship(U, g) {
         U.plate([-4.0, 1.45, m * 3], [0, 0, -m], 0.8, 0.5, { name: "aft" + m, cover: 0.08, tol: 0.12 });
         U.plate([-0.5, 2.8, m * 1.0], [0, -1, 0], 1.5, 0.34, { name: "pod" + m, from: 0, col: UP_PLATE2, cover: 0.08, tol: 0.12 });
     });
+    const spine = U.plate([-2.55, 2.7, 0], [0, -1, 0], 1.0, 0.44, { name: "spine", from: 0, cover: 0.08, tol: 0.12 });
+    U.rivets(spine, [[0.08, 0.15], [0.92, 0.15], [0.08, 0.85], [0.92, 0.85]]);
     U.patch([-0.3, 0.42, 3], [0, 0, -1], 0.5, 0.2, 0.1, { cover: 0.1, tol: 0.15 });
     if (g < 3)
         return;
@@ -7685,6 +7692,7 @@ function upGunship(U, g) {
         return;
     U.mir((m) => {
         U.trim(U.P["cheek" + m], 2, 0.05);
+        U.trim(spine, m > 0 ? 2 : 0, 0.05);
         U.trim(U.P["pod" + m], m > 0 ? 3 : 1, 0.05);
         U.trim(U.P["root" + m], m > 0 ? 3 : 1, 0.05);
         U.chevron(null, null, 0, 2, { on: U.square(U.P["aft" + m], 0.95) });
@@ -7694,13 +7702,12 @@ function upGunship(U, g) {
 }
 /** Mech: the kit is on the hull (torso, shoulders, missile pods, arms); the legs are a kind of their own and stay bare. */
 function upMech(U, g) {
-    const chest = U.plate([5, 8.3, 0], [-1, 0, 0], 1.5, 0.3, { name: "chest", cover: 0.1, tol: 0.2 });
+    const chest = U.spaced([5, 7.76, 0], [-1, 0, 0], 1.5, 0.3, { name: "chest", so: 0.05 }), brow = U.spaced([5, 9.63, 0], [-1, 0, 0], 1.6, 0.34, { name: "brow", so: 0.05, col: UP_PLATE2 });
     const pelvis = U.plate([5, 6.35, 0], [-1, 0, 0], 0.9, 0.7, { name: "pelvis", cover: 0.1, tol: 0.2, col: UP_PLATE2 });
     U.rivets(pelvis, [[0.12, 0.1], [0.88, 0.1], [0.12, 0.9], [0.88, 0.9]], 0.06);
     U.mir((m) => {
         const p = U.plate([0, 10.25, m * 6], [0, 0, -m], 1.6, 0.7, { name: "pod" + m, cover: 0.14, tol: 0.2 });
         U.rivets(p, [[0.06, 0.1], [0.94, 0.1], [0.06, 0.9], [0.94, 0.9]], 0.06);
-        U.plate([0, 9.2, m * 6], [0, 0, -m], 1.0, 0.5, { name: "shoulder" + m, cover: 0.2, tol: 0.25, col: UP_PLATE2 });
     });
     U.patch([-0.3, 10.5, -0.6], [0, -1, 0], 0.7, 0.5, 0.2, { from: 0 });
     if (g < 3)
@@ -7712,6 +7719,7 @@ function upMech(U, g) {
     if (g < 4)
         return;
     U.blocks(chest, 3, 1, 0.03, 0.97, 0.06, 0.94, 0.12);
+    U.blocks(pelvis, 2, 2, 0.05, 0.95, 0.05, 0.95, 0.12);
     U.mir((m) => {
         U.blocks(U.P["pod" + m], 2, 2, m > 0 ? 0.03 : 0.47, m > 0 ? 0.53 : 0.97, 0.06, 0.94, 0.12);
         U.blocks(U.P["arm" + m], 3, 1, 0.04, 0.96, 0.5, 0.94, 0.12);
@@ -7721,10 +7729,10 @@ function upMech(U, g) {
     if (g < 5)
         return;
     U.trim(chest, 2, 0.06);
+    U.trim(brow, 0, 0.06);
     U.trim(pelvis, 2, 0.07);
     U.mir((m) => {
         U.trim(U.P["pod" + m], 2, 0.07);
-        U.trim(U.P["shoulder" + m], 2, 0.07);
         U.trim(U.P["arm" + m], 0, 0.07);
         U.chevron(null, null, 0, 3, { on: U.sub(U.P["pod" + m], m > 0 ? 0.56 : 0.06, m > 0 ? 0.94 : 0.44, 0.06, 0.94) });
         U.shield(2.2, 7.42, m * 2.6, 0.5, 0.52, 0);
@@ -7738,13 +7746,15 @@ function upStrider(U, g) {
     U.rivets(bow, [[0.03, 0.15], [0.97, 0.15], [0.03, 0.85], [0.97, 0.85], [0.35, 0.15], [0.65, 0.15], [0.35, 0.85], [0.65, 0.85]], 0.08);
     U.mir((m) => {
         for (const k of [0, 1]) {
-            const p = U.plate([k ? 1.45 : -1.45, 11.25, m * 9], [0, 0, -m], 2.6, 1.9, { name: `side${m}${k}`, cover: 0.15, tol: 0.2, col: k ? UP_PLATE : UP_PLATE2 });
+            const p = U.plate([k ? 1.45 : -1.45, 11.3, m * 9], [0, 0, -m], 2.6, 1.3, { name: `side${m}${k}`, cover: 0.15, tol: 0.2, col: k ? UP_PLATE : UP_PLATE2 });
             U.rivets(p, [[0.05, 0.06], [0.95, 0.06], [0.05, 0.94], [0.95, 0.94], [0.5, 0.06], [0.5, 0.94]], 0.08);
         }
         U.spaced([0.4, 14.6, m * 9], [0, 0, -m], 2.6, 0.9, { name: "cheek" + m, so: 0.1, reach: 1.2 });
+        for (const k of [0, 1])
+            U.spaced([k ? 4.9 : -5.3, 11.75, m * 9], [0, 0, -m], 1.7, 1.4, { name: `hip${m}${k}`, so: 0.1, reach: 0.8, col: UP_PLATE2 });
     });
-    U.patch([-1.5, 14.2, 2.0], [0, -1, 0], 1.2, 0.9, 0.2, { from: 0 });
-    U.patch([-12, 12.6, 1.6], [1, 0, 0], 1.3, 0.7, -0.1);
+    U.patch([-12, 12.65, 1.4], [1, 0, 0], 1.2, 0.4, -0.08);
+    U.patch([-2.2, 10.15, 9], [0, 0, -1], 0.9, 0.22, 0.05);
     if (g < 3)
         return;
     U.mir((m) => U.skirt(m, -2.9, 2.9, 10.2, 9.0, 3, { name: "skirt", cut: 0.2 }));
@@ -7757,6 +7767,7 @@ function upStrider(U, g) {
     U.blocks(bow, 6, 1, 0.02, 0.98, 0.08, 0.92, 0.22);
     U.mir((m) => {
         U.blocks(U.P[`side${m}1`], 3, 2, 0.04, 0.96, 0.05, 0.95, 0.22);
+        U.blocks(U.P[`hip${m}1`], 2, 2, 0.06, 0.94, 0.06, 0.94, 0.2);
         U.blocks(U.P["cheek" + m], 3, 1, m > 0 ? 0.03 : 0.4, m > 0 ? 0.6 : 0.97, 0.1, 0.9, 0.2);
         U.smoke([-1.3, 14.75, m * 9], [0, 0, -m], 3, { size: 0.8 });
     });
@@ -7768,6 +7779,7 @@ function upStrider(U, g) {
         for (const k of [0, 1])
             U.trim(U.P[`side${m}${k}`], 2, 0.12);
         U.trim(U.P["cheek" + m], 2, 0.1);
+        U.trim(U.P[`hip${m}0`], 2, 0.1);
         for (let k = 0; k < 3; k++)
             U.trim(SK(m, k), 0, 0.1);
         U.chevron(null, null, 0, 3, { on: U.square(U.P[`side${m}0`], 0.8) });
@@ -7807,9 +7819,12 @@ function vehicleUpgrade(kind, grade) {
     const U = new UpKit(kind, base, kit[0]);
     kit[1](U, g);
     m = U.b.build(base.pivot, base.hover, base.bob, base.recoil);
-    upClear(m, U.T);
-    deFight(m);
-    upClear(m, U.T);
+    for (let i = 0; i < 4; i++) { // clear of the base, then of itself, until both hold
+        const a = upClear(m, U.T), n0 = exports.deFightStats.moved;
+        deFight(m);
+        if (!a && exports.deFightStats.moved === n0 && i)
+            break;
+    }
     m = { ...m, height: base.height, radius: base.radius, minY: base.minY, midY: base.midY };
     if (base.rotors)
         m.rotors = base.rotors;

@@ -366,6 +366,8 @@ function init(m) {
     fireWatch = new Map();
     lastOrderEvent = new Map();
     acc = 0;
+    if (m.traitSeed !== undefined)
+        sim.traitSeed = m.traitSeed >>> 0; // designer 29 Nov: the AI pilots' traits are dealt fresh each match
     ctx.postMessage({ t: "ready", pilotId: scen.pilotId, typeIds: sim.d.typeIds, scenario: m.scenario, units: m.units, seed: m.seed, difficulty: m.difficulty });
     lastLoop = performance.now();
     timer = setInterval(loop, 4);
@@ -1156,7 +1158,7 @@ function flTalkAll(s, from, to, text) {
 function flSide(s, pilotId, slot = 0) {
     const me = s.pilots.get(pilotId), F = s.fkit, pl = me ? me.player : slot, tm = me ? me.team : (F.pteam.get(pl) ?? 0);
     const econ = F.R.grades ? { cr: F.creditsOf(pl), g: F.loadoutGrade(pl), vg: [...F.vgrade].filter(([k]) => Math.floor(k / 1000) === tm).map(([k, v]) => [k % 1000, v]), behind: F.behind[tm], streak: F.streak.get(pl) ?? 0, bounty: F.bountyOf(pl) } : null;
-    return { econ, drops: s.fkit.drops.map((q) => [q.pid, q.sx, q.sz, q.x, q.z, q.launch, q.land]), pods: s.fkit.pods.map((q) => [q.x, q.z, q.team, q.left]), locks: flLocks(s, pilotId), pings: s.fkit.pingsOf(s, 0).map((q) => [Math.round(q.x), Math.round(q.z), q.kind, q.who, Math.ceil((q.until - s.tick) / s.d.constants.tickRate)]), wave: flWave(s), bots: s.fkit.bots ? s.fkit.bots.status(s).map((q) => [q.id, q.name, q.team, q.role, q.lane, q.state, q.mode, q.eid, q.hp, q.deaths, q.down, q.rev]) : [] };
+    return { econ, drops: s.fkit.drops.map((q) => [q.pid, q.sx, q.sz, q.x, q.z, q.launch, q.land]), pods: s.fkit.pods.map((q) => [q.x, q.z, q.team, q.left]), locks: flLocks(s, pilotId), pings: s.fkit.pingsOf(s, 0).map((q) => [Math.round(q.x), Math.round(q.z), q.kind, q.who, Math.ceil((q.until - s.tick) / s.d.constants.tickRate)]), wave: flWave(s), bots: s.fkit.bots ? s.fkit.bots.status(s).map((q) => [q.id, q.name, q.team, q.role, q.lane, q.state, q.mode, q.eid, q.hp, q.deaths, q.down, q.rev, q.trait]) : [] };
 }
 /** Frontline: the missile locks of the vehicle the player's pilot sits in (entity ids). */
 function flLocks(s, pilotId = scen.pilotId) {

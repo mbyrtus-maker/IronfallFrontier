@@ -34,10 +34,27 @@ const THINK = 20; // ticks between decisions per bot (staggered)
  * it moves to that player's lane for its next life; push: how far ahead of its lane's front it is happy to go (waypoints).
  */
 const TRAITS = {
-    aggressive: { retreat: 0.15, grudge: false, push: 2 }, patient: { retreat: 0.4, grudge: false, push: 0 },
-    stubborn: { retreat: 0, grudge: false, push: 1 }, protective: { retreat: 0.3, grudge: false, push: 0 },
-    brute: { retreat: 0.2, grudge: true, push: 1 }, vengeful: { retreat: 0.3, grudge: true, push: 1 }, cautious: { retreat: 0.5, grudge: false, push: 0 },
+    aggressive: { retreat: 0.15, grudge: false, push: 2, calls: 1 }, patient: { retreat: 0.4, grudge: false, push: 0, calls: 1.3 },
+    stubborn: { retreat: 0, grudge: false, push: 1, calls: 1 }, protective: { retreat: 0.3, grudge: false, push: 0, calls: 1 },
+    brute: { retreat: 0.2, grudge: true, push: 1, calls: 1.2 }, vengeful: { retreat: 0.3, grudge: true, push: 1, calls: 1 }, cautious: { retreat: 0.5, grudge: false, push: 0, calls: 1 },
+    // designer 29 Nov (later): more traits, dealt out at random each match
+    showboat: { retreat: 0.25, grudge: false, push: 2, calls: 0.8 }, hunter: { retreat: 0.25, grudge: true, push: 2, calls: 1 },
+    tactician: { retreat: 0.35, grudge: false, push: 1, calls: 0.6 }, berserker: { retreat: 0, grudge: true, push: 2, calls: 1.4 },
+    sentinel: { retreat: 0.35, grudge: false, push: 0, calls: 0.9 }, joker: { retreat: 0.25, grudge: false, push: 1, calls: 0.8 },
+    veteran: { retreat: 0.3, grudge: false, push: 1, calls: 0.7 }, zealot: { retreat: 0.05, grudge: true, push: 2, calls: 1 },
+    opportunist: { retreat: 0.45, grudge: true, push: 1, calls: 0.9 }, cold: { retreat: 0.3, grudge: false, push: 1, calls: 1 },
 };
+/** Deals each named pilot a different trait for this match (a shuffle seeded by the match seed: the same for host and guests). */
+function dealTraits(seed, names) {
+    const t = Object.keys(TRAITS);
+    let h = (seed ^ 0x9e3779b9) >>> 0;
+    const rnd = () => { h = (Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) + 0x6d2b79f5) >>> 0; h ^= h >>> 12; return (h >>> 0) / 4294967296; };
+    for (let i = t.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [t[i], t[j]] = [t[j], t[i]]; }
+    const out = {};
+    names.forEach((n, i) => { out[n] = t[i % t.length]; });
+    return out;
+}
+exports.dealTraits = dealTraits;
 exports.TRAITS = TRAITS;
 class FlBots {
     /** One record per AI pilot: roster entry, pilot id, current goal. */
@@ -61,8 +78,13 @@ class FlBots {
         return ROSTER.filter((r) => n[r.team]++ < this.teamSize[r.team]);
     }
     /** Spawns the AI pilots at their Command Cores (first tick the cores exist). */
+    /** name -> trait for this match (dealTraits). */
+    traits = null;
+    traitOf(r) { return (this.traits && this.traits[r.name]) || r.trait; }
     spawn(sim) {
         this.spawned = true;
+        if (!this.traits)
+            this.traits = dealTraits((sim.traitSeed ?? sim.seed) >>> 0, ROSTER.map((r) => r.name));
         this.sizeFor(sim);
         const want = Math.max(0, this.teamSize[0] - this.guests(sim));
         let mine = 0;
@@ -73,6 +95,7 @@ class FlBots {
     /** One AI pilot at its Command Core, kitted, queued for the Mule to its lane. */
     nextI = 0;
     spawnBot(sim, r) {
+        r = { ...r, trait: this.traitOf(r) };
         const F = sim.fkit, cs = coreSlot(sim, r.team);
         if (cs < 0)
             return false;
@@ -526,7 +549,7 @@ class FlBots {
     /** Call-downs, at most one every 6 s per bot. */
     tryCalls(sim, b, p, s, team) {
         const tr = sim.d.constants.tickRate;
-        if (!sim.callRules || sim.tick - b.lastCall < 6 * tr)
+        if (!sim.callRules || sim.tick - b.lastCall < 6 * tr * (TRAITS[b.r.trait]?.calls ?? 1))
             return;
         const R = sim.callRules, x = sim.x[s], z = sim.z[s], range = (R.throwRange ?? 40) - 3;
         const ready = (id) => { const ci = R.ids.indexOf(id); return ci >= 0 && sim.callRefusal(b.pid, ci, team) === null ? ci : -1; };
@@ -637,7 +660,7 @@ class FlBots {
     }
     /** For the map panel and tests: name, team, role, what it is doing. */
     status(sim) {
-        return this.bots.map((b) => { const p = sim.pilots.get(b.pid), ps = placeOf(sim, b.pid) ?? (p && p.state === 3 ? sim.idToSlot.get(p.entity) : undefined); return { id: b.pid, name: b.r.name, team: b.r.team, role: b.r.kit.role, lane: b.r.lane, state: p && p.state === 3 ? "downed" : p && p.state === 2 ? "dead" : b.state, mode: b.ping ? `ping:${b.ping.kind}` : b.mode, deaths: p ? p.deaths : 0, down: p && p.state === 3 ? Math.ceil((0, pilotkit_ts_1.kitDownedLeft)(sim, b.pid) / sim.d.constants.tickRate) : 0, rev: p && p.state === 3 ? Math.round((0, pilotkit_ts_1.kitReviveProgress)(sim, b.pid) * 100) : 0, eid: ps !== undefined ? sim.eid[ps] : 0, hp: ps !== undefined && p && p.state === 1 ? Math.round(sim.hp[ps] / (sim.pilotMaxHp(p) || 1) * 100) : -1 }; });
+        return this.bots.map((b) => { const p = sim.pilots.get(b.pid), ps = placeOf(sim, b.pid) ?? (p && p.state === 3 ? sim.idToSlot.get(p.entity) : undefined); return { id: b.pid, name: b.r.name, trait: b.r.trait, team: b.r.team, role: b.r.kit.role, lane: b.r.lane, state: p && p.state === 3 ? "downed" : p && p.state === 2 ? "dead" : b.state, mode: b.ping ? `ping:${b.ping.kind}` : b.mode, deaths: p ? p.deaths : 0, down: p && p.state === 3 ? Math.ceil((0, pilotkit_ts_1.kitDownedLeft)(sim, b.pid) / sim.d.constants.tickRate) : 0, rev: p && p.state === 3 ? Math.round((0, pilotkit_ts_1.kitReviveProgress)(sim, b.pid) * 100) : 0, eid: ps !== undefined ? sim.eid[ps] : 0, hp: ps !== undefined && p && p.state === 1 ? Math.round(sim.hp[ps] / (sim.pilotMaxHp(p) || 1) * 100) : -1 }; });
     }
 }
 exports.FlBots = FlBots;
