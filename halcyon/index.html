@@ -343,6 +343,14 @@
   #feed div { margin-bottom: 3px; padding: 3px 8px; background: rgba(8,12,14,0.68); border-left: 3px solid var(--cyan); }
   #feed .talk { border-color: #c58cff; color: #ead6ff; font-style: italic; }
   #topbar .crTop b { color: #ffd23c; }
+  #talkCenter { position: fixed; left: 50%; top: 31%; transform: translate(-50%, -6px); z-index: 40; pointer-events: none; text-align: center; max-width: 60vw;
+    padding: 8px 18px 10px; border-radius: 8px; background: rgba(12,10,22,0.78); border: 1px solid #a98cff; box-shadow: 0 4px 18px rgba(0,0,0,0.45);
+    opacity: 0; transition: opacity 0.3s, transform 0.3s; font-family: system-ui, sans-serif; }
+  #talkCenter.on { opacity: 1; transform: translate(-50%, 0); }
+  #talkCenter .tw { font: 700 11px/1.2 system-ui, sans-serif; letter-spacing: 0.08em; color: #c9b3ff; margin-bottom: 3px; }
+  #talkCenter .tt { font: italic 600 19px/1.25 system-ui, sans-serif; color: #f2eaff; }
+  #talkCenter.them { border-color: #ff6a52; } #talkCenter.them .tw { color: #ffb3a6; }
+  #talkCenter.us { border-color: #4fd8ff; } #talkCenter.us .tw { color: #9be9ff; }
   #objBar { position: absolute; display: flex; gap: 4px; flex-wrap: wrap; width: 232px; margin-top: 4px; font: 600 11px/1 system-ui, sans-serif; pointer-events: none; }
   #objBar .oc { padding: 3px 6px; border-radius: 4px; background: rgba(10,14,18,0.72); border: 1px solid #8a877a; color: #e6e1cf; }
   #objBar .oc.us { border-color: #4fd8ff; color: #bff1ff; }

@@ -963,7 +963,7 @@ function onWorkerMsg(ev) {
             break;
         case "flTalk": // designer 29 Nov: a player's taunt (my own is already in the feed)
             if (m.from !== pilotId)
-                notify(`${(playerName(m.from) || "PILOT").toUpperCase()} → ${m.to === pilotId ? "YOU" : (botNameOf(m.to) ?? (playerName(m.to) || "PILOT")).toUpperCase()}: “${esc(m.text)}”`, "talk");
+                talkLine(`${(playerName(m.from) || "PILOT").toUpperCase()} → ${m.to === pilotId ? "YOU" : (botNameOf(m.to) ?? (playerName(m.to) || "PILOT")).toUpperCase()}`, esc(m.text), m.to === pilotId ? "them" : "us");
             break;
         case "log":
             console.log(m.text);
@@ -11796,6 +11796,35 @@ function callImpactFx(kind, e, y) {
 /** Designer 29 Nov: trash talk and taunts. */
 let tauntTarget = null, tauntOpenUntil = 0, tauntSeed = 0;
 const flLastKiller = new Map(); // bot name -> it was last killed by me (revenge lines)
+/** Designer 29 Nov: taunts and trash talk in the middle of the screen (they were missed in the feed), and in the feed too. */
+let talkQ = [], talkShowing = 0;
+function talkLine(who, text, side) {
+    notify(`${who}: “${text}”`, "talk");
+    talkQ.push({ who, text, side });
+    if (talkQ.length > 3)
+        talkQ.shift();
+    if (!talkShowing)
+        talkNext();
+}
+function talkNext() {
+    let el = $("talkCenter");
+    if (!el) {
+        el = document.createElement("div");
+        el.id = "talkCenter";
+        document.body.appendChild(el);
+    }
+    const q = talkQ.shift();
+    if (!q) {
+        talkShowing = 0;
+        el.classList.remove("on");
+        return;
+    }
+    talkShowing = 1;
+    el.className = `on ${q.side}`;
+    el.innerHTML = `<div class="tw">${q.who}</div><div class="tt">“${q.text}”</div>`;
+    const ms = Math.min(4500, 1800 + q.text.length * 45);
+    setTimeout(() => { el.classList.remove("on"); setTimeout(talkNext, 350); }, ms);
+}
 function botNameOf(pid) { const q = flBotsNow.find((r) => r[0] === pid); return q ? q[1] : null; }
 function botTraitOf(name) { const q = flBotsNow.find((r) => r[1] === name); return q ? q[12] : undefined; }
 function sayLine(name, what, delayMs = 0) {
@@ -11804,7 +11833,7 @@ function sayLine(name, what, delayMs = 0) {
     if (!line)
         return;
     const P = (0, talk_1.voiceOf)(name, trait);
-    setTimeout(() => { notify(`${name.toUpperCase()}${P ? ` · ${P.title}` : ""}: “${line}”`, "talk"); snd.ui("click"); }, delayMs);
+    setTimeout(() => { talkLine(`${name.toUpperCase()}${P ? ` · ${P.title}` : ""}`, line, flBotsNow.find((r) => r[1] === name)?.[2] === 0 ? "us" : "them"); snd.ui("click"); }, delayMs);
 }
 function flPilotKill(e) {
     const shooter = e.a, victim = e.b, sn = botNameOf(shooter), vn = botNameOf(victim);
@@ -11849,7 +11878,7 @@ function tauntKey(code) {
         const t = talk_1.TAUNTS[digit - 1], tgt = tauntTarget;
         tauntOpenUntil = 0;
         $("tauntBox").style.display = "none";
-        notify(`YOU → ${tgt.name.toUpperCase()}: “${t}”`, "talk");
+        talkLine(`YOU → ${tgt.name.toUpperCase()}`, t, "me");
         send({ t: "flTaunt", to: tgt.pid, text: t }); // (co-op: other players see it)
         if (tgt.bot)
             sayLine(tgt.name, "reply", 1400);
