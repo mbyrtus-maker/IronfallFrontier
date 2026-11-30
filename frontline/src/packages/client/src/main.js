@@ -978,7 +978,8 @@ function onWorkerMsg(ev) {
                 snd.ui("error");
             }
             else {
-                notify(m.what === "vehicle" ? `UPGRADED · your team's ${unitName(m.type)}s` : "UPGRADED · your gear", "good");
+                const t = cd.typeIds.indexOf(String(m.type)), g = (flVgAll.get(t) ?? 1) + 1, pk = m.what === "vehicle" ? FL?.grades?.vehiclePerks?.[m.type]?.[g - 2] : null;
+                notify(m.what === "vehicle" ? `UPGRADED · your team's ${unitName(m.type)}s${pk ? ` · ${pk.name}: ${pk.blurb}` : ""}` : "UPGRADED · your gear", "good");
                 snd.ui("confirm");
             }
             setTimeout(flRenderPicker, 400);
@@ -2430,14 +2431,14 @@ function flEconSeen(e) {
         flRenderPicker(); // the armory's buttons follow the credits
     }
 }
-const FL_GRADE_VEHICLES = ["bastion", "lancer", "dart", "hammer", "salvo", "flak", "strider", "mech", "wasp", "gunship", "carrier"];
+const FL_GRADE_VEHICLES = ["bastion", "lancer", "dart", "hammer", "salvo", "flak", "strider", "mech", "wasp", "gunship", "carrier", "mule"];
 const ROMAN = ["", "I", "II", "III", "IV", "V"];
 function flArmoryHtml() {
     const G = FL?.grades, e = flEconNow;
     if (!G || !e || !started)
         return "";
     const cost = (arr, g) => g >= G.max ? null : arr[g + 1];
-    const btn = (v, label, g, c, line) => `<button data-k="buy" data-v="${v}" class="lo-card lo-buy${c !== null && e.cr >= c ? "" : " dim"}" title="${esc(line)}"><span class="lo-grade">${ROMAN[g]}</span><span class="lo-n">${esc(label)}</span><span class="lo-s">${c === null ? "max grade" : `→ ${ROMAN[g + 1]} · ₵${c}`}</span></button>`;
+    const btn = (v, label, g, c, line, next = null, have = []) => `<button data-k="buy" data-v="${v}" class="lo-card lo-buy${c !== null && e.cr >= c ? "" : " dim"}" title="${esc(line + (have.length ? "\nHas: " + have.map((p) => `${p.name} (${p.blurb})`).join("; ") : ""))}"><span class="lo-grade">${ROMAN[g]}</span><span class="lo-n">${esc(label)}</span><span class="lo-s">${c === null ? "max grade" : `→ ${ROMAN[g + 1]} · ₵${c}`}</span>${next ? `<span class="lo-perk"><b>${esc(next.name)}</b> ${esc(next.blurb)}</span>` : have.length ? `<span class="lo-perk">${have.map((p) => esc(p.name)).join(" · ")}</span>` : ""}</button>`;
     const vg = new Map(e.vg);
     const lg = e.g, lc = cost(G.loadoutCost, lg);
     let cards = btn("loadout", "Your gear", lg, lc, `+${Math.round(G.loadoutDamagePerGrade * 100)}% damage, −${Math.round(G.loadoutArmourPerGrade * 100)}% damage taken per grade (yours only)`);
@@ -2445,8 +2446,8 @@ function flArmoryHtml() {
         const t = cd.typeIds.indexOf(id);
         if (t < 0)
             continue;
-        const g = vg.get(t) ?? 1;
-        cards += btn(`vehicle:${id}`, unitName(id), g, cost(G.vehicleCost, g), `+${Math.round(G.vehicleDamagePerGrade * 100)}% damage, −${Math.round(G.vehicleArmourPerGrade * 100)}% damage taken per grade, for every ${unitName(id)} on your team`);
+        const g = vg.get(t) ?? 1, perks = G.vehiclePerks?.[id] ?? []; // designer 29 Nov: each vehicle's own perk per grade
+        cards += btn(`vehicle:${id}`, unitName(id), g, cost(G.vehicleCost, g), `+${Math.round(G.vehicleDamagePerGrade * 100)}% damage, −${Math.round(G.vehicleArmourPerGrade * 100)}% damage taken per grade, plus its own perk, for every ${unitName(id)} on your team`, g < G.max ? perks[g - 1] ?? null : null, perks.slice(0, g - 1));
     }
     return `<div class="lo"><div class="lo-group"><div class="lo-g">Armory · ₵${e.cr}${e.behind ? " · <span style=\"color:#ffd23c\">behind: +25% credits</span>" : ""}</div><div class="lo-step"><div class="lo-h"><span class="lo-l">Upgrade</span><span class="lo-c">Grades I–V</span><span class="lo-hint">credits from kills, objectives and time · your gear is yours, vehicle grades are your team's · reset each match</span></div><div class="lo-row">${cards}</div></div></div></div>`;
 }

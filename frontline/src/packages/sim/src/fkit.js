@@ -87,6 +87,9 @@ function reinfSpots(beaconId, x, z) {
     return ["trooper-squad", "lancer", "dart"].map((unit, k) => ({ unit, x: x + Math.cos(a0 + k * 2.0944) * r, z: z + Math.sin(a0 + k * 2.0944) * r }));
 }
 exports.reinfSpots = reinfSpots;
+/** Designer 29 Nov: no vehicle perks. */
+const NO_PERK = Object.freeze({ reload: 1, speed: 1, sensor: 1, armour: 1, vsAir: 1, vsArmour: 1, vsInfantry: 1, vsStructure: 1, regen: 0 });
+exports.NO_PERK = NO_PERK;
 class FKit {
     R;
     /** player -> kit {role, gun, laser, grenade, armour} */
@@ -854,6 +857,29 @@ class FKit {
     behind = [false, false];
     loadoutGrade(player) { return this.lgrade.get(player) ?? 1; }
     vehicleGrade(team, type) { return this.vgrade.get(team * 1000 + type) ?? 1; }
+    /** Designer 29 Nov: the stacked vehicle perks of team's type at its grade (constants frontline.grades.vehiclePerks). */
+    pkCache = new Map();
+    perkOf(sim, team, type) {
+        const g = this.vgrade.get(team * 1000 + type) ?? 1;
+        if (g < 2)
+            return NO_PERK;
+        const k = team * 1000 + type, c = this.pkCache.get(k);
+        if (c && c.g === g)
+            return c.p;
+        const list = this.R.grades?.vehiclePerks?.[sim.d.typeIds[type]];
+        const p = { ...NO_PERK };
+        if (list)
+            for (let i = 0; i < Math.min(list.length, g - 1); i++)
+                for (const [st, v] of Object.entries(list[i].stats))
+                    p[st] = st === "regen" ? p[st] + v : p[st] * v;
+        this.pkCache.set(k, { g, p });
+        return p;
+    }
+    /** The perks of slot s (a vehicle; others: none). */
+    perkSlot(sim, s) {
+        const t = sim.etype[s];
+        return this.vgrade.size === 0 || sim.d.tDriverSeat[t] < 0 || sim.d.tStructure[t] || sim.team[s] > 1 ? NO_PERK : this.perkOf(sim, sim.team[s], t);
+    }
     creditsOf(player) { return this.credits.get(player) ?? 0; }
     /** The bounty on player's head (0 below the streak threshold). */
     bountyOf(player) {
@@ -879,8 +905,12 @@ class FKit {
                 m *= 1 + G.loadoutDamagePerGrade * (this.loadoutGrade(sp.player) - 1);
             else if (sp.state === 0 && sp.vehicle) {
                 const vs = sim.idToSlot.get(sp.vehicle);
-                if (vs !== undefined && !d.tStructure[sim.etype[vs]])
+                if (vs !== undefined && !d.tStructure[sim.etype[vs]]) {
                     m *= 1 + G.vehicleDamagePerGrade * (this.vehicleGrade(sim.team[vs], sim.etype[vs]) - 1);
+                    const pk = this.perkSlot(sim, vs); // designer 29 Nov: the vehicle's own perks by what it hits
+                    if (pk !== NO_PERK)
+                        m *= d.tStructure[t] ? pk.vsStructure : d.tAir[t] ? pk.vsAir : (t === d.pilotType || d.tArmour[t] === 0) ? pk.vsInfantry : d.tDriverSeat[t] >= 0 ? pk.vsArmour : 1;
+                }
                 if (this.titans.length && this.titans.includes(sp.vehicle))
                     m *= (0, flobj_ts_1.objRules)(sim).titan.damageDealtMul; // the Titan hits harder
             }
@@ -891,7 +921,7 @@ class FKit {
                 m *= 1 - G.loadoutArmourPerGrade * (this.loadoutGrade(p.player) - 1);
         }
         else if (d.tDriverSeat[t] >= 0 && !d.tStructure[t])
-            m *= 1 - G.vehicleArmourPerGrade * (this.vehicleGrade(sim.team[e], t) - 1);
+            m *= (1 - G.vehicleArmourPerGrade * (this.vehicleGrade(sim.team[e], t) - 1)) * this.perkSlot(sim, e).armour;
         return m;
     }
     /** A kill by pilot shooterPid of slot e (its hull reached 0), or of pilot victimPid (riders: e = -1). */
@@ -967,6 +997,14 @@ class FKit {
                     this.pteam.set(p.player, p.team);
             for (const [pl, tm] of this.pteam)
                 this.pay(sim, pl, tm, G.income.perSecond, "income");
+            if (this.vgrade.size) // designer 29 Nov: vehicle perks that self-repair
+                for (let o = 0; o < sim.hi; o++) {
+                    if (!sim.alive[o] || sim.hp[o] <= 0)
+                        continue;
+                    const rg = this.perkSlot(sim, o).regen, mx = sim.d.tHp[sim.etype[o]];
+                    if (rg > 0 && sim.hp[o] < mx && sim.critTick[o] < 0)
+                        sim.hp[o] = Math.min(mx, sim.hp[o] + rg * mx);
+                }
         }
         if (sim.tick % (5 * tr) === 0) { // behind: the team's structures hold clearly less of their health than the other's
             const hp = [0, 0], mx = [0, 0];

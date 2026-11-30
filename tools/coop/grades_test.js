@@ -19,7 +19,7 @@ sim.hitPilot = 0;
 const m1 = F.gradeMul(sim, vs);
 F.vgrade.set(1 * 1000 + bt, 5);
 const m5 = F.gradeMul(sim, vs);
-check("a grade 5 vehicle takes less damage", m1 === 1 && Math.abs(m5 - (1 - 4 * G.vehicleArmourPerGrade)) < 1e-9, { m1, m5 });
+check("a grade 5 vehicle takes less damage (grade armour x its own armour perks)", m1 === 1 && Math.abs(m5 - (1 - 4 * G.vehicleArmourPerGrade) * F.perkOf(sim, 1, bt).armour) < 1e-9, { m1, m5 });
 F.vgrade.delete(1000 + bt);
 // buying
 const pl = bots[0];

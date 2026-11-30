@@ -4084,7 +4084,7 @@ class Sim {
                 r = this.fireAimed(s, w, false);
             }
             if (r === 1) {
-                cd += d.wPeriod[w];
+                cd += d.wPeriod[w] * this.perkReload(s);
                 this.countShot(pid);
                 this.spendShotGas(s, w);
                 if (lz)
@@ -7290,6 +7290,8 @@ class Sim {
         return best;
     }
     // ------------------------------------------------------------ detection
+    /** Designer 29 Nov: a vehicle perk's reload multiplier for slot s (1: none). */
+    perkReload(s) { return this.fkit && this.fkit.vgrade.size !== 0 ? this.fkit.perkSlot(this, s).reload : 1; }
     sensorSweep(s) {
         const t = this.etype[s];
         const range = this.d.tSensor[t];
@@ -7299,8 +7301,9 @@ class Sim {
         // designer playtest 15 Nov 21:41 ("enemies appear out of thin air nearby"): a pilot or vehicle under a player's
         // direct control sees with its eyes out to constants.combat.playerSightMetres (line of sight, fog cap and
         // signature still apply in sweepFrom), not only its sensor range
-        const ps = Math.min(this.d.playerSight, this.d.fogVisualRange), vis = this.ctlOn[s] && ps > this.tVisual[t] ? ps : this.tVisual[t];
-        this.sweepFrom(this.team[s], this.x[s], this.y[s] + this.d.tRadius[t], this.z[s], vis, this.tRadarRange[t], this.relief !== null && !this.d.tAir[t] && this.airborne[s] === exports.AIR_GROUND ? this.y[s] : NaN);
+        const ps = Math.min(this.d.playerSight, this.d.fogVisualRange), sk = this.fkit && this.fkit.vgrade.size !== 0 ? this.fkit.perkSlot(this, s).sensor : 1; // designer 29 Nov: sight perks
+        const vis = (this.ctlOn[s] && ps > this.tVisual[t] ? ps : this.tVisual[t]) * sk;
+        this.sweepFrom(this.team[s], this.x[s], this.y[s] + this.d.tRadius[t], this.z[s], vis, this.tRadarRange[t] * sk, this.relief !== null && !this.d.tAir[t] && this.airborne[s] === exports.AIR_GROUND ? this.y[s] : NaN);
     }
     /**
      * S9 point sensors (doc 6 "250 m at a point"): every held strategic point sees for its owner with
@@ -7755,6 +7758,8 @@ class Sim {
             f *= this.slopeFactor(s); // T1: climbing slows
         if (this.fkit && this.fkit.boosted.size !== 0)
             f *= (0, flobj_ts_1.boostMul)(this.fkit, this, s); // designer 29 Nov: Frontline lane boost pads
+        if (this.fkit && this.fkit.vgrade.size !== 0)
+            f *= this.fkit.perkSlot(this, s).speed; // designer 29 Nov: vehicle perks
         return f;
     }
     /** Wave 2 D: a terrain layer or a weather schedule is present (env.ts); false keeps every rule as before. */
@@ -8734,7 +8739,7 @@ class Sim {
                         }
                     }
                     if (r === 1) {
-                        cd += d.wPeriod[w];
+                        cd += d.wPeriod[w] * this.perkReload(s);
                         if (cd < 0)
                             cd = 0;
                         if (this.fkit && this.fkit.isLockW(w) && this.fkit.salvoLeft(this, s) > 0)
@@ -8822,7 +8827,7 @@ class Sim {
                 if (lz && !inArc)
                     this.mChg[ci] = 0; // ruling 91: no target in the arc: the charge is lost
                 if (result === 1) {
-                    cd += this.eco2 && d.tStructure[t] ? d.wPeriod[w] * this.eco2.fireMul(s) : d.wPeriod[w];
+                    cd += this.eco2 && d.tStructure[t] ? d.wPeriod[w] * this.eco2.fireMul(s) : d.wPeriod[w] * this.perkReload(s);
                     if (cd < 0)
                         cd = 0;
                     if (ts === this.tgtSlot[s])
@@ -9187,7 +9192,7 @@ class Sim {
                     }
                     const r = short ? 0 : d.wMelee[w] ? this.fireMelee(s, ci, w) : this.fireAimed(s, w, this.mFixed[ci] === 1);
                     if (r === 1) {
-                        cd += d.wPeriod[w];
+                        cd += d.wPeriod[w] * this.perkReload(s);
                         if (cd < 0)
                             cd = 0;
                         this.countShot(this.hitPilot);

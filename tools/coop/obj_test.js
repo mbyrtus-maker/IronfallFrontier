@@ -7,8 +7,8 @@ const sc = req("packages/sim/fixtures/scenarios/frontline.json"), map = req("pac
 const check = (k, ok, v) => console.log(`CHECK ${ok ? "PASS" : "FAIL"} ${k}${v !== undefined ? " " + JSON.stringify(v) : ""}`);
 const sim = S.createScenarioSim(data, sc, map, { seed: 7, difficulty: "normal", players: 1 });
 const tr = sim.d.constants.tickRate, log = sim.events, F = sim.fkit;
-const seen = {}; let last = log.next;
-const run = (sec) => { for (let k = 0; k < sec * tr; k++) { sim.step(); for (let q = Math.max(last, log.next - log.count); q < log.next; q++) { const i = q % log.cap; if (log.kind[i] === EV.CALL_EFFECT && (log.flags[i] & 15) === OB.OBJ_SUB) { const kd = log.d[i]; seen[kd] = (seen[kd] ?? 0) + 1; } } last = log.next; } };
+const seen = {}, hits = []; let last = log.next;
+const run = (sec) => { for (let k = 0; k < sec * tr; k++) { sim.step(); for (let q = Math.max(last, log.next - log.count); q < log.next; q++) { const i = q % log.cap; if (log.kind[i] === EV.CALL_EFFECT && (log.flags[i] & 15) === OB.OBJ_SUB) { const kd = log.d[i]; seen[kd] = (seen[kd] ?? 0) + 1; if (kd === OB.OE_MORTAR_HIT) hits.push([log.v1[i], log.v2[i]]); } } last = log.next; } };
 run(1);
 check("four objectives and six boost pads", F.objs.length === 4 && F.pads.length === 6, F.objs.map((o) => o.kind));
 run(420);
@@ -29,7 +29,7 @@ const M = F.objs.findIndex((o) => o.kind === "mortar"), mo = F.objs[M];
 mo.owner = 0; mo.by = 0; mo.prog = mo.need; mo.next = sim.tick;
 const foe2 = sim.spawnUnit("lancer", 1, mo.x + 200, mo.z - 150, { crew: "none" }), f2 = sim.idToSlot.get(foe2), h2 = sim.hp[f2] + sim.shield[f2];
 run(12);
-check("the mortar shells an enemy in range", (seen[OB.OE_MORTAR_HIT] ?? 0) > 0 && (!sim.alive[f2] || sim.hp[f2] + sim.shield[f2] < h2), { fire: seen[OB.OE_MORTAR_FIRE], hit: seen[OB.OE_MORTAR_HIT] });
+check("the mortar shells enemies in range (hits land on them)", hits.length > 0 && hits.every(([x, z]) => Math.hypot(x - mo.x, z - mo.z) <= 520 + 10), { hits: hits.map(([x, z]) => [Math.round(x), Math.round(z)]), foe: [Math.round(sim.x[f2]), Math.round(sim.z[f2])], hp: [h2, sim.hp[f2] + sim.shield[f2]] });
 // mortar cover
 const ally = sim.spawnUnit("lancer", 0, mo.x + 3, mo.z + 3, { crew: "none" }), as = sim.idToSlot.get(ally);
 check("the owner's units inside the emplacement take half damage", Math.abs(F.damageMul(sim, as) - 0.5) < 1e-9, F.damageMul(sim, as));

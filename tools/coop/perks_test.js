@@ -1,0 +1,33 @@
+// Designer 29 Nov: each vehicle's own perks at grades II-V (fkit perkOf), on top of the per-grade damage / armour.
+const { load, makeRequire } = require("../srcmap.js");
+const { SRC, DATA } = load(require("path").join(__dirname, "../../frontline")); const req = makeRequire(SRC);
+const data = req("data/load.mjs").loadDataSync((n) => DATA[n]);
+const S = req("packages/sim/src/index.js");
+const sc = req("packages/sim/fixtures/scenarios/frontline.json"), map = req("packages/sim/fixtures/maps/frontline-3.json");
+const check = (k, ok, v) => console.log(`CHECK ${ok ? "PASS" : "FAIL"} ${k}${v !== undefined ? " " + JSON.stringify(v) : ""}`);
+const sim = S.createScenarioSim(data, sc, map, { seed: 7, difficulty: "normal", players: 1 });
+const F = sim.fkit, d = sim.d, T = (id) => d.typeIds.indexOf(id), VP = data.constants.frontline.grades.vehiclePerks;
+sim.step();
+const ids = Object.keys(VP).filter((k) => k !== "_doc");
+check("every gradeable vehicle has four perks (II-V) with names and known stats", ids.length >= 12 && ids.every((id) => T(id) >= 0 && VP[id].length === 4 && VP[id].every((p) => p.name && p.blurb && Object.keys(p.stats).every((s) => s in req("packages/sim/src/fkit.js").NO_PERK))), ids.length);
+F.vgrade.set(0 * 1000 + T("lancer"), 5);
+const pk = F.perkOf(sim, 0, T("lancer"));
+check("perks stack to grade V (Lancer: reload 0.88x0.9, regen, speed, vs armour)", Math.abs(pk.reload - 0.792) < 1e-9 && Math.abs(pk.speed - 1.12) < 1e-9 && pk.regen === 0.006 && pk.vsArmour === 1.15, pk);
+check("grade I: no perks", F.perkOf(sim, 1, T("lancer")).reload === 1);
+const l0 = sim.spawnUnit("lancer", 0, 1400, 1400, { crew: "none" }), s0 = sim.idToSlot.get(l0);
+const l1 = sim.spawnUnit("lancer", 1, 1420, 1400, { crew: "none" }), s1 = sim.idToSlot.get(l1);
+check("speed perk in the movement speed", Math.abs(sim.speedFactor(s0) / sim.speedFactor(s1) - 1.12) < 1e-6);
+check("reload perk", Math.abs(sim.perkReload(s0) - 0.792) < 1e-9 && sim.perkReload(s1) === 1);
+sim.hp[s0] = 500; const mx = d.tHp[T("lancer")];
+for (let k = 0; k < 2 * d.constants.tickRate; k++) sim.step();
+check("self-repair perk heals over time", sim.hp[s0] > 500 + mx * 0.006 * 1.5, { hp: sim.hp[s0] });
+// damage vs a vehicle from a graded Lancer's pilot
+const p = [...sim.pilots.values()].find((q) => q.team === 0);
+const save = { st: p.state, v: p.vehicle }; p.state = 0; p.vehicle = l0; sim.hitPilot = p.id;
+const G = F.R.grades, mul = F.gradeMul(sim, s1);
+check("vs-armour perk + grade damage on hits on a vehicle", Math.abs(mul - (1 + G.vehicleDamagePerGrade * 4) * 1.15) < 1e-6, mul);
+p.state = save.st; p.vehicle = save.v; sim.hitPilot = 0;
+F.vgrade.set(1 * 1000 + T("bastion"), 2);
+const b1 = sim.spawnUnit("bastion", 1, 1500, 1300, { crew: "none" }), bs = sim.idToSlot.get(b1);
+check("armour perk on hits taken (Bastion II: reactive plating)", Math.abs(F.gradeMul(sim, bs) - (1 - G.vehicleArmourPerGrade) * 0.92) < 1e-9, F.gradeMul(sim, bs));
+process.exit(0);

@@ -1517,6 +1517,379 @@
         "behindBy": 0.12,
         "incomeMul": 1.25,
         "objectiveMul": 1.5
+      },
+      "vehiclePerks": {
+        "_doc": "Designer 29 Nov: each vehicle's own upgrade at grades II-V (on top of the per-grade damage/armour). stats multiply (reload, speed, sensor, armour, vsAir, vsArmour, vsInfantry, vsStructure) or add (regen: hull fraction per second); they stack across grades.",
+        "dart": [
+          {
+            "name": "Tuned thrusters",
+            "blurb": "+12% speed",
+            "stats": {
+              "speed": 1.12
+            }
+          },
+          {
+            "name": "Long-range optics",
+            "blurb": "+30% sight range",
+            "stats": {
+              "sensor": 1.3
+            }
+          },
+          {
+            "name": "Rapid minigun",
+            "blurb": "weapons reload 15% faster",
+            "stats": {
+              "reload": 0.85
+            }
+          },
+          {
+            "name": "Ghost frame",
+            "blurb": "+10% speed, self-repairs 0.5%/s",
+            "stats": {
+              "speed": 1.1,
+              "regen": 0.005
+            }
+          }
+        ],
+        "lancer": [
+          {
+            "name": "Autoloader",
+            "blurb": "weapons reload 12% faster",
+            "stats": {
+              "reload": 0.88
+            }
+          },
+          {
+            "name": "Sabot rounds",
+            "blurb": "+15% damage to vehicles",
+            "stats": {
+              "vsArmour": 1.15
+            }
+          },
+          {
+            "name": "Field repair kit",
+            "blurb": "self-repairs 0.6% hull a second",
+            "stats": {
+              "regen": 0.006
+            }
+          },
+          {
+            "name": "Overdrive hover",
+            "blurb": "+12% speed, reload 10% faster",
+            "stats": {
+              "speed": 1.12,
+              "reload": 0.9
+            }
+          }
+        ],
+        "bastion": [
+          {
+            "name": "Reactive plating",
+            "blurb": "\u22128% damage taken",
+            "stats": {
+              "armour": 0.92
+            }
+          },
+          {
+            "name": "HEAT shells",
+            "blurb": "+15% damage to vehicles",
+            "stats": {
+              "vsArmour": 1.15
+            }
+          },
+          {
+            "name": "Coax canister",
+            "blurb": "+30% damage to pilots and infantry",
+            "stats": {
+              "vsInfantry": 1.3
+            }
+          },
+          {
+            "name": "Command optics",
+            "blurb": "+30% sight range, reload 12% faster",
+            "stats": {
+              "sensor": 1.3,
+              "reload": 0.88
+            }
+          }
+        ],
+        "hammer": [
+          {
+            "name": "Ballistic computer",
+            "blurb": "reloads 12% faster",
+            "stats": {
+              "reload": 0.88
+            }
+          },
+          {
+            "name": "Bunker busters",
+            "blurb": "+25% damage to structures",
+            "stats": {
+              "vsStructure": 1.25
+            }
+          },
+          {
+            "name": "Spotter link",
+            "blurb": "+35% sight range",
+            "stats": {
+              "sensor": 1.35
+            }
+          },
+          {
+            "name": "Rapid emplacement",
+            "blurb": "reload 15% faster, +10% speed",
+            "stats": {
+              "reload": 0.85,
+              "speed": 1.1
+            }
+          }
+        ],
+        "salvo": [
+          {
+            "name": "Fast racks",
+            "blurb": "reloads 12% faster",
+            "stats": {
+              "reload": 0.88
+            }
+          },
+          {
+            "name": "Tandem warheads",
+            "blurb": "+15% damage to vehicles",
+            "stats": {
+              "vsArmour": 1.15
+            }
+          },
+          {
+            "name": "Frag warheads",
+            "blurb": "+30% damage to pilots and infantry",
+            "stats": {
+              "vsInfantry": 1.3
+            }
+          },
+          {
+            "name": "Ripple fire",
+            "blurb": "reloads 18% faster",
+            "stats": {
+              "reload": 0.82
+            }
+          }
+        ],
+        "flak": [
+          {
+            "name": "Proximity fuzes",
+            "blurb": "+15% damage to aircraft",
+            "stats": {
+              "vsAir": 1.15
+            }
+          },
+          {
+            "name": "Radar mast",
+            "blurb": "+35% sight range",
+            "stats": {
+              "sensor": 1.35
+            }
+          },
+          {
+            "name": "Twin feeds",
+            "blurb": "reloads 15% faster",
+            "stats": {
+              "reload": 0.85
+            }
+          },
+          {
+            "name": "Air-burst shells",
+            "blurb": "+20% damage to aircraft and infantry",
+            "stats": {
+              "vsAir": 1.2,
+              "vsInfantry": 1.2
+            }
+          }
+        ],
+        "strider": [
+          {
+            "name": "Hip armour",
+            "blurb": "\u22128% damage taken",
+            "stats": {
+              "armour": 0.92
+            }
+          },
+          {
+            "name": "Gyro stabiliser",
+            "blurb": "weapons reload 10% faster",
+            "stats": {
+              "reload": 0.9
+            }
+          },
+          {
+            "name": "Damage control",
+            "blurb": "self-repairs 0.5% hull a second",
+            "stats": {
+              "regen": 0.005
+            }
+          },
+          {
+            "name": "Siege mode",
+            "blurb": "+30% damage to structures, +25% sight",
+            "stats": {
+              "vsStructure": 1.3,
+              "sensor": 1.25
+            }
+          }
+        ],
+        "mech": [
+          {
+            "name": "Servo upgrade",
+            "blurb": "+10% speed",
+            "stats": {
+              "speed": 1.1
+            }
+          },
+          {
+            "name": "Missile racks",
+            "blurb": "weapons reload 12% faster",
+            "stats": {
+              "reload": 0.88
+            }
+          },
+          {
+            "name": "Ablative coat",
+            "blurb": "\u221210% damage taken",
+            "stats": {
+              "armour": 0.9
+            }
+          },
+          {
+            "name": "Hunter-killer suite",
+            "blurb": "+20% damage to vehicles, +25% sight",
+            "stats": {
+              "vsArmour": 1.2,
+              "sensor": 1.25
+            }
+          }
+        ],
+        "wasp": [
+          {
+            "name": "Extra pylons",
+            "blurb": "weapons reload 12% faster",
+            "stats": {
+              "reload": 0.88
+            }
+          },
+          {
+            "name": "Look-down radar",
+            "blurb": "+35% sight range",
+            "stats": {
+              "sensor": 1.35
+            }
+          },
+          {
+            "name": "Anti-tank missiles",
+            "blurb": "+20% damage to vehicles",
+            "stats": {
+              "vsArmour": 1.2
+            }
+          },
+          {
+            "name": "Afterburner",
+            "blurb": "+15% speed, \u22128% damage taken",
+            "stats": {
+              "speed": 1.15,
+              "armour": 0.92
+            }
+          }
+        ],
+        "gunship": [
+          {
+            "name": "Chin turret feed",
+            "blurb": "+25% damage to pilots and infantry",
+            "stats": {
+              "vsInfantry": 1.25
+            }
+          },
+          {
+            "name": "Armoured tub",
+            "blurb": "\u221210% damage taken",
+            "stats": {
+              "armour": 0.9
+            }
+          },
+          {
+            "name": "Thermal sights",
+            "blurb": "+35% sight range",
+            "stats": {
+              "sensor": 1.35
+            }
+          },
+          {
+            "name": "Heavy rotary",
+            "blurb": "weapons reload 18% faster",
+            "stats": {
+              "reload": 0.82
+            }
+          }
+        ],
+        "carrier": [
+          {
+            "name": "Hull plating",
+            "blurb": "\u221210% damage taken",
+            "stats": {
+              "armour": 0.9
+            }
+          },
+          {
+            "name": "Field medics",
+            "blurb": "self-repairs 0.6% hull a second",
+            "stats": {
+              "regen": 0.006
+            }
+          },
+          {
+            "name": "Turbines",
+            "blurb": "+12% speed",
+            "stats": {
+              "speed": 1.12
+            }
+          },
+          {
+            "name": "Sensor mast",
+            "blurb": "+40% sight range, self-repair +0.4%/s",
+            "stats": {
+              "sensor": 1.4,
+              "regen": 0.004
+            }
+          }
+        ],
+        "mule": [
+          {
+            "name": "Armoured cabin",
+            "blurb": "\u221210% damage taken",
+            "stats": {
+              "armour": 0.9
+            }
+          },
+          {
+            "name": "Fast turbines",
+            "blurb": "+12% speed",
+            "stats": {
+              "speed": 1.12
+            }
+          },
+          {
+            "name": "Auto-repair",
+            "blurb": "self-repairs 0.6% hull a second",
+            "stats": {
+              "regen": 0.006
+            }
+          },
+          {
+            "name": "Long-range radar",
+            "blurb": "+40% sight range, +8% speed",
+            "stats": {
+              "sensor": 1.4,
+              "speed": 1.08
+            }
+          }
+        ]
       }
     },
     "objectives": {

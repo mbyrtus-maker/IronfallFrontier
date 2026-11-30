@@ -12,7 +12,7 @@ const fkit_ts_1 = require("./fkit.js");
 const calls_ts_1 = require("./calls.js");
 const flbots_ts_1 = require("./flbots.js");
 const enemy_ai_ts_1 = require("./enemy-ai.js");
-const SKIP_FKIT = new Set(["sim", "R", "refill", "emptyW", "bots"]);
+const SKIP_FKIT = new Set(["sim", "R", "refill", "emptyW", "bots", "pkCache"]);
 const SKIP_BOTS = new Set(["opts"]);
 function ser(v) {
     if (v instanceof Map)
