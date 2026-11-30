@@ -162,7 +162,8 @@ class Relief {
         for (const p of inp.points) {
             const pf = this.pointMirror && p.x + p.z > this.mapSize, fx = Math.round(pf ? this.mapSize - p.x : this.fold(p.x)), fz = Math.round(pf ? this.mapSize - p.z : p.z);
             const j = (hash2(fx, fz, this.seed ^ 0x51a) - 0.5) * 2 * D.levelJitterMetres;
-            this.pads.push({ x: p.x, z: p.z, r: p.radius + D.padMarginMetres, h: D.floorMetres + (D.levels[p.type] ?? 0) + j });
+            // (flatFloor: Frontline lane maps: every pad at the pass level, so overlapping lanes and pads leave no steps)
+            this.pads.push({ x: p.x, z: p.z, r: p.radius + D.padMarginMetres, h: inp.flatFloor ? D.floorMetres + (D.levels["chokepoint"] ?? 0) : D.floorMetres + (D.levels[p.type] ?? 0) + j });
         }
         // corridors along the links, each once, bent like g1-terrain trackSegments (the worn tracks stay in the corridor)
         const seen = new Set();
@@ -176,7 +177,7 @@ class Relief {
                     continue;
                 seen.add(key);
                 const q = inp.points[ib];
-                this.addCorr(p.x, p.z, q.x, q.z, this.pads[ia], this.pads[ib], D.corridorHalfWidthMetres, D.passPinch, true);
+                this.addCorr(p.x, p.z, q.x, q.z, this.pads[ia], this.pads[ib], D.corridorHalfWidthMetres, D.passPinch, !inp.straight); // (straight: Frontline lane maps, the lanes run on the centrelines)
             }
         });
         if (inp.layer)
@@ -188,6 +189,8 @@ class Relief {
             for (let k = 0; k < cand.length; k++) {
                 const jx = (hash2(k, 3, this.seed) - 0.5) * 0.06, jz = (hash2(k, 5, this.seed) - 0.5) * 0.05;
                 this.cones.push([(cand[k][0] + jx) * S, (cand[k][1] + jz) * S, (0.09 + 0.05 * hash2(k, 7, this.seed)) * S]);
+                if (this.pointMirror) // (each cone and its mirror: the noise is averaged with the mirror, so both halves get both)
+                    this.cones.push([S - (cand[k][0] + jx) * S, S - (cand[k][1] + jz) * S, (0.09 + 0.05 * hash2(k, 7, this.seed)) * S]);
             }
         }
     }
@@ -271,7 +274,8 @@ class Relief {
     }
     /** Height at (x, z) in metres (defined everywhere). */
     height(x0, z0) {
-        const D = this.def, pf = this.pointMirror && x0 + z0 > this.mapSize, x = pf ? this.mapSize - x0 : this.fold(x0), z = pf ? this.mapSize - z0 : z0, seed = this.seed;
+        // point symmetry: the features are symmetric already; the noise is averaged with its mirror (a fold has a seam)
+        const D = this.def, x = this.pointMirror ? x0 : this.fold(x0), z = z0, seed = this.seed, pm = this.pointMirror, S = this.mapSize;
         // floor blend over every feature: weight 1 inside, falling with the distance beyond its edge
         // a faint background floor (mid level) so the blend is defined far from every feature (map corners, beyond the map)
         let wsum = 1e-9, hsum = 1e-9 * (D.floorMetres + (D.levels["chokepoint"] ?? 0)), emin = Infinity, padIn = 0;
@@ -349,12 +353,12 @@ class Relief {
         }
         let floor = hsum / wsum;
         // gentle undulation of corridor floors (none on the pads: buildable)
-        floor += (vnoise(x / 70, z / 70, seed + 3) - 0.5) * 3.2 * (1 - padIn);
+        floor += ((pm ? (vnoise(x / 70, z / 70, seed + 3) + vnoise((S - x) / 70, (S - z) / 70, seed + 3)) * 0.5 : vnoise(x / 70, z / 70, seed + 3)) - 0.5) * 3.2 * (1 - padIn);
         // mountains: rise from the corridor edge over the wall band
         const m = sm(clamp01(emin / D.wallBandMetres));
         if (m <= 0)
             return floor;
-        const n = this.styleNoise(x, z, emin);
+        const n = pm ? (this.styleNoise(x, z, emin) + this.styleNoise(S - x, S - z, emin)) * 0.5 : this.styleNoise(x, z, emin);
         const lo = D.mountainMetres[0], hi = D.mountainMetres[1];
         return floor + m * (lo + (hi - lo) * n);
     }
@@ -430,7 +434,7 @@ function scenarioRelief(data, planetId, mapSize, map, layer, seed = exports.RELI
     const def = reliefPlanet(data, planetId);
     if (!def)
         return null;
-    return new Relief({ mapSize, def, seed, points: [...(map.points ?? []), ...(map.reliefPads ?? [])], mirror: map.mirror ?? null, layer: layer ?? null }); // (reliefPads: lane bends and objective sites, not strategic points)
+    return new Relief({ mapSize, def, seed, points: [...(map.points ?? []), ...(map.reliefPads ?? [])], mirror: map.mirror ?? null, straight: map.straightCorridors === true, flatFloor: map.flatFloor === true, layer: layer ?? null }); // (reliefPads: lane bends and objective sites, not strategic points)
 }
 /**
  * T1: the sim's relief step rule (Sim.slopeOk without the hop: Nav.slopeStepOk on the slope bits of the pathfinding

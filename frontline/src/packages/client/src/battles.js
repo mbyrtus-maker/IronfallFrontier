@@ -31,6 +31,14 @@ const reference_7_json_1 = __importDefault(require("../../sim/fixtures/maps/refe
 // @ts-ignore see above
 const skirmish_halcyon_json_1 = __importDefault(require("../../sim/fixtures/scenarios/skirmish-halcyon.json"));
 // @ts-ignore see above
+const frontline_rust_sc = __importDefault(require("../../sim/fixtures/scenarios/frontline-rust.json"));
+const frontline_rust_map = __importDefault(require("../../sim/fixtures/maps/frontline-rust.json"));
+const frontline_pale_sc = __importDefault(require("../../sim/fixtures/scenarios/frontline-pale.json"));
+const frontline_pale_map = __importDefault(require("../../sim/fixtures/maps/frontline-pale.json"));
+const frontline_brume_sc = __importDefault(require("../../sim/fixtures/scenarios/frontline-brume.json"));
+const frontline_brume_map = __importDefault(require("../../sim/fixtures/maps/frontline-brume.json"));
+const frontline_cinder_sc = __importDefault(require("../../sim/fixtures/scenarios/frontline-cinder.json"));
+const frontline_cinder_map = __importDefault(require("../../sim/fixtures/maps/frontline-cinder.json"));
 const skirmish_rust_json_1 = __importDefault(require("../../sim/fixtures/scenarios/skirmish-rust.json"));
 // @ts-ignore see above
 const skirmish_pale_json_1 = __importDefault(require("../../sim/fixtures/scenarios/skirmish-pale.json"));
@@ -72,10 +80,10 @@ const FL_SUB = "three lanes · AI waves on both sides · destroy the Hegemony Co
 /** Start-screen order: Frontline on the five planets (Halcyon first: the default). The other battle types are retired. */
 exports.BATTLES = [
     mk("frontline", "HALCYON", "skirmish", FL_SUB, frontline_json_1.default, "sym", "planet", frontline_3_json_1.default),
-    mk("frontline-rust", "RUST", "skirmish", FL_SUB, flOn("rust", skirmish_rust_json_1.default), "sym", "planet", frontline_3_json_1.default),
-    mk("frontline-pale", "PALE", "skirmish", FL_SUB, flOn("pale", skirmish_pale_json_1.default), "sym", "planet", frontline_3_json_1.default),
-    mk("frontline-brume", "BRUME", "skirmish", FL_SUB, flOn("brume", skirmish_brume_json_1.default), "sym", "planet", frontline_3_json_1.default),
-    mk("frontline-cinder", "CINDER", "skirmish", FL_SUB, flOn("cinder", skirmish_cinder_json_1.default), "sym", "planet", frontline_3_json_1.default),
+    mk("frontline-rust", "RUST", "skirmish", FL_SUB, frontline_rust_sc.default, "sym", "planet", frontline_rust_map.default), // designer 30 Nov: its own lane map
+    mk("frontline-pale", "PALE", "skirmish", FL_SUB, frontline_pale_sc.default, "sym", "planet", frontline_pale_map.default), // designer 30 Nov: its own lane map
+    mk("frontline-brume", "BRUME", "skirmish", FL_SUB, frontline_brume_sc.default, "sym", "planet", frontline_brume_map.default), // designer 30 Nov: its own lane map
+    mk("frontline-cinder", "CINDER", "skirmish", FL_SUB, frontline_cinder_sc.default, "sym", "planet", frontline_cinder_map.default), // designer 30 Nov: its own lane map
 ];
 /** Retired battle types (kept for old links and tests: battleById finds them, the start screen no longer lists them). */
 exports.RETIRED_BATTLES = [

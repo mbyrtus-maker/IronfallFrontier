@@ -458,7 +458,8 @@ function scatterProps() {
     const push = (k, x, y, z, yaw, scale, tilt = 0) => { const a = L[k], o = a.length; a.length += render_ts_1.INST_FLOATS; a.fill(0, o); a[o] = x; a[o + 1] = y; a[o + 2] = z; a[o + 3] = yaw; a[o + 4] = tilt; a[o + 7] = scale; };
     const wet = (x, z) => { const t = (0, c6_ts_5.layerTypeAt)(TLAYER, x, z); return t === "lava" || t === "liquid"; }; // G1: nothing stands in lava or a lake
     const clear0 = (x, z, m = 1) => Math.hypot(x - BASE.x, z - BASE.z) > 110 * m && Math.hypot(x - ENEMY_BASE.x, z - ENEMY_BASE.z) > 110 * m && Math.hypot(x - FRONT.x, z - FRONT.z) > 90 * m;
-    const OBJ = data.constants.frontline?.objectives, objSpots = OBJ ? [...OBJ.list.map((o) => [o.x, o.z, 48]), ...(OBJ.boost?.pads ?? []).map(([x, z]) => [x, z, 16])] : [];
+    const OBJ = data.constants.frontline?.objectives, LD = (0, battles_ts_1.battleOf)(URL_CONFIG.battle).scenario.lanes; // designer 30 Nov: the map's own sites
+    const objSpots = OBJ ? [...(LD?.objectives ?? OBJ.list).map((o) => [o.x, o.z, 48]), ...(LD?.pads ?? OBJ.boost?.pads ?? []).map(([x, z]) => [x, z, 16])] : [];
     const offObj = (x, z) => objSpots.every(([ox, oz, r]) => (x - ox) ** 2 + (z - oz) ** 2 > r * r); // designer 29 Nov: the map objectives stand in clearings
     const clear = (x, z, m = 1) => clear0(x, z, m) && !wet(x, z) && offObj(x, z);
     for (let i = 0; i < 1400; i++) {

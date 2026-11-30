@@ -27,6 +27,8 @@ function laneRules(def, tickRate) {
         quartermasterTeams: Array.isArray(def.quartermasterTeams) ? def.quartermasterTeams : [0],
         difficulty: def.quartermasterDifficulty ?? "normal",
         techAfterTicks: Math.round((def.techAfterSeconds ?? 240) * tickRate),
+        objectives: Array.isArray(def.objectives) ? def.objectives : null, // designer 30 Nov: this map's objective sites (flobj.ts)
+        pads: Array.isArray(def.pads) ? def.pads : null,
     };
 }
 class Lanes {

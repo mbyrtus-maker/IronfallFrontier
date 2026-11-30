@@ -30,9 +30,10 @@ function objInit(F, sim) {
     if (!O)
         return;
     const tr = sim.d.constants.tickRate;
-    F.objs = O.list.map((o) => ({ kind: o.kind, x: o.x, z: o.z, r: o.radiusMetres ?? O.captureRadiusMetres, owner: -1, prog: 0, by: -1,
+    const LR = sim.lanes ? sim.lanes.rules : null; // designer 30 Nov: each planet's lane map places its own objectives
+    F.objs = (LR?.objectives ?? O.list).map((o) => ({ kind: o.kind, x: o.x, z: o.z, r: o.radiusMetres ?? O.captureRadiusMetres, owner: -1, prog: 0, by: -1,
         need: (o.captureSeconds ?? O.captureSeconds) * tr, next: 0, charge: 0, warn: null, contested: false }));
-    F.pads = (O.boost?.pads ?? []).map(([x, z, team, yaw]) => ({ x, z, team, yaw: yaw ?? 0 }));
+    F.pads = (LR?.pads ?? O.boost?.pads ?? []).map(([x, z, team, yaw]) => ({ x, z, team, yaw: yaw ?? 0 }));
     F.boostObj = F.objs.findIndex((o) => o.kind === "boost"); // designer 29 Nov: the Boost Relay turns every pad on for its holder
 }
 exports.objInit = objInit;
