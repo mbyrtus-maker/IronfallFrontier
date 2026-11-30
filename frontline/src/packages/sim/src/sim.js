@@ -5636,6 +5636,7 @@ class Sim {
             this.pilotStep();
         if (this.s15 !== null)
             (0, s15_ts_1.ammoStep)(this); // ruling 55: aircraft rearm at pads (s15.ts)
+            (0, s15_ts_1.padRepairStep)(this); // designer 29 Nov: and are repaired there
         // 11. match (s7): judge after a Command Core died; the enemy commander decides on its slow tick
         if (this.match) {
             if (this.match.coreDied)
@@ -8127,7 +8128,7 @@ class Sim {
             pad = this.nearestPad(s);
             if (pad >= 0) {
                 this.gapQ(s, pad);
-                if (this.sc[S_RET] > d.crew.padLandGap) {
+                if (this.sc[S_RET] > (d.crew.padRearm > 0 ? d.crew.padRearm * 0.6 : d.crew.padLandGap)) { // (designer 29 Nov: parks anywhere near the pad)
                     gx = this.x[pad];
                     gz = this.z[pad];
                     hasGoal = true;
@@ -8142,7 +8143,7 @@ class Sim {
             if (rp >= 0) {
                 pad = rp;
                 this.gapQ(s, rp);
-                if (this.sc[S_RET] > d.crew.padLandGap) {
+                if (this.sc[S_RET] > (d.crew.padRearm > 0 ? d.crew.padRearm * 0.6 : d.crew.padLandGap)) { // (designer 29 Nov: anywhere in the rearm radius: no queue)
                     gx = this.x[rp];
                     gz = this.z[rp];
                     hasGoal = true;

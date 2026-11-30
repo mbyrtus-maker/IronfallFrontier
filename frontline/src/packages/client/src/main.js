@@ -14095,7 +14095,7 @@ G.__ironfall = {
     flTestObj(i, team, extra) { send({ t: "flTestObj", i, team, ...(extra ?? {}) }); },
     flTestGrade(team, type, g) { send({ t: "flTestGrade", team, type, g }); },
     flTestCredits(n) { send({ t: "flTestCredits", n }); },
-    flTestDrive(type) { send({ t: "flTestDrive", type }); },
+    flTestDrive(type, titan = false) { send({ t: "flTestDrive", type, titan }); },
     sndStats() { return { fam: snd.lastFamily, fires: snd.fireCount ?? null, samples: snd.weaponSamplesPlayed }; },
     upStats() { return { ...upStats, vg: [...flVgAll] }; },
     flTestKill(name, died) { const q = flBotsNow.find((r) => r[1] === name); if (!q) return null; flPilotKill(died ? { a: q[0], b: pilotId } : { a: pilotId, b: q[0] }); return q[0]; }, // test aid: trash talk / taunts
@@ -14344,7 +14344,7 @@ function c11Event(e, v, now) {
             if (me && seated() && me.entity === e.a)
                 break; // the own aircraft: the HUD's own transitions say it
             if (e.b === 1) {
-                notify(`${nm(e.a).toUpperCase()} OUT OF AMMO · land at an Air Pad to rearm`, "warn");
+                notify(`${nm(e.a).toUpperCase()} OUT OF AMMO · fly near an Air Pad to rearm`, "warn");
                 c11Cue("ammo-dry", null, 1000);
             }
             else if (e.b === 2) {
@@ -14552,7 +14552,7 @@ function c11AmmoFrame(vehId, vt) {
     if (a) {
         const was = c11AmmoWas.get(vehId);
         if (was && !was.anyEmpty && h.anyEmpty) {
-            notify(`${h.empty ? "OUT OF AMMO" : "A WEAPON IS EMPTY"} · land at an Air Pad to rearm${np ? ` (${Math.round(np.d)} m)` : ""}`, "warn");
+            notify(`${h.empty ? "OUT OF AMMO" : "A WEAPON IS EMPTY"} · fly within ${Math.round(cd.crew?.padRearm ?? 0) || 90} m of an Air Pad to rearm and repair${np ? ` (${Math.round(np.d)} m)` : ""}`, "warn");
             c11Cue("ammo-dry", null, 1000);
         }
         if (was && was.frac < 1 && h.frac >= 1) {

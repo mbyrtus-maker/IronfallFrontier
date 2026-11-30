@@ -117,11 +117,46 @@ function wantsRearm(sim, s, am) {
 }
 /** Is landed aircraft slot s beside a live, finished friendly Air Pad? */
 function atPad(sim, s) {
+    const R = sim.d.crew.padRearm;
+    if (R > 0) { // designer 29 Nov: everything within the radius of a pad rearms at once, landed or not (a queue jammed the pad)
+        const pad = sim.nearestPad(s);
+        return pad >= 0 && sim.gap(s, pad) <= R;
+    }
     if (sim.airS[s] !== 0 || sim.flyAlt[s] > 0)
         return false;
     const pad = sim.nearestPad(s);
     return pad >= 0 && sim.gap(s, pad) <= sim.d.crew.padLandGap + 2;
 }
+exports.atPad = atPad;
+/** Designer 29 Nov: once a second, every friendly aircraft within padRearm of a live pad is repaired (crew.padRepairPerSecond). */
+function padRepairStep(sim) {
+    const d = sim.d, R = d.crew.padRearm, k = d.crew.padRepair;
+    if (!(R > 0) || !(k > 0) || sim.tick % d.constants.tickRate !== 0)
+        return;
+    let pads = null;
+    for (let o = 0; o < sim.hi; o++) {
+        if (!sim.alive[o] || !d.tAir[sim.etype[o]] || sim.hp[o] <= 0 || sim.critTick[o] >= 0)
+            continue;
+        const t = sim.etype[o], mx = d.tHp[t];
+        if (sim.hp[o] >= mx && sim.shield[o] >= d.tShield[t])
+            continue;
+        if (pads === null) {
+            pads = [];
+            for (let p = 0; p < sim.hi; p++)
+                if (sim.alive[p] && sim.hp[p] > 0 && sim.isAirPadType(sim.etype[p]) && !(sim.con && sim.con.underConstruction(sim.eid[p])))
+                    pads.push(p);
+            if (!pads.length)
+                return;
+        }
+        for (const p of pads)
+            if (sim.team[p] === sim.team[o] && sim.gap(o, p) <= R) {
+                sim.hp[o] = Math.min(mx, sim.hp[o] + k * mx);
+                sim.shield[o] = Math.min(d.tShield[t], sim.shield[o] + k * d.tShield[t]);
+                break;
+            }
+    }
+}
+exports.padRepairStep = padRepairStep;
 /** Per tick (Sim.step, after the pilots): rearming at pads, AI aircraft going dry. */
 function ammoStep(sim) {
     const S = sim.s15;

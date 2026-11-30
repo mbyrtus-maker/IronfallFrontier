@@ -1044,6 +1044,8 @@ function compileData(data, planetId) {
             ejectSpeed: cnum("crew.ejectLaunchSpeed"), enterRange: cnum("crew.enterRangeMetres"), exitGap: cnum("crew.exitGapMetres"), pickupGap: cnum("crew.pickupStopGapMetres"),
             settlePerTick: settle > 0 ? req.airAltitude / (settle * tr) : req.airAltitude,
             padLandGap: typeof getPath(raw, "crew.aircraftPadLandGapMetres") === "number" ? cnum("crew.aircraftPadLandGapMetres") : 8,
+            padRepair: typeof getPath(raw, "crew.padRepairPerSecond") === "number" ? cnum("crew.padRepairPerSecond") : 0, // designer 29 Nov: hull fraction a second
+            padRearm: typeof getPath(raw, "crew.padRearmRadiusMetres") === "number" ? cnum("crew.padRearmRadiusMetres") : 0, // designer 29 Nov: rearm (and repair) everything in this radius of a pad
             passengerSurvive: typeof getPath(raw, "crew.carrierPassengerSurviveChance") === "number" ? Math.min(1, cnum("crew.carrierPassengerSurviveChance")) : 1,
             slideTicks: Math.round(cnum("crew.gunnerSlideSeconds") * tr), critClass,
             zoneF, zoneU, zoneR, zoneArcCos, zoneAboveSin, zoneOpen, gzF, gzU, gzR,

@@ -1055,6 +1055,8 @@ ctx.onmessage = (ev) => {
                     if (p.state === 0)
                         sim.exit(scen.pilotId, p.team);
                     const t = sim.d.typeIds.indexOf(String(m.type)), id = t >= 0 ? sim.spawnUnit(String(m.type), p.team, e.x + sim.d.tRadius[t] + 1.5, e.z, { crew: "none" }) : 0;
+                    if (id && m.titan && sim.fkit)
+                        sim.fkit.titans.push(id);
                     const r = id ? sim.enter(scen.pilotId, id, sim.d.tDriverSeat[t], p.team) : null;
                     ctx.postMessage({ t: "log", text: `flTestDrive ${m.type} ${JSON.stringify(r)}` });
                 }

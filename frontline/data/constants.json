@@ -311,7 +311,9 @@
     "riderShotWeaponClasses": [
       "small-arms",
       "precision-rifle"
-    ]
+    ],
+    "padRearmRadiusMetres": 90,
+    "padRepairPerSecond": 0.04
   },
   "pilot": {
     "aiReviveRangeMetres": 60,
