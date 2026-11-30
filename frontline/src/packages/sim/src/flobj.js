@@ -33,6 +33,7 @@ function objInit(F, sim) {
     F.objs = O.list.map((o) => ({ kind: o.kind, x: o.x, z: o.z, r: o.radiusMetres ?? O.captureRadiusMetres, owner: -1, prog: 0, by: -1,
         need: (o.captureSeconds ?? O.captureSeconds) * tr, next: 0, charge: 0, warn: null, contested: false }));
     F.pads = (O.boost?.pads ?? []).map(([x, z, team, yaw]) => ({ x, z, team, yaw: yaw ?? 0 }));
+    F.boostObj = F.objs.findIndex((o) => o.kind === "boost"); // designer 29 Nov: the Boost Relay turns every pad on for its holder
 }
 exports.objInit = objInit;
 /** The slots (body or vehicle) of live pilots by team, with their pilot ids (ground only). */
@@ -236,6 +237,9 @@ function boostStep(F, sim, O) {
     for (const [k, u] of F.boosted)
         if (u <= t)
             F.boosted.delete(k);
+    const own = padOwner(F, -1);
+    if (own === -2)
+        return; // the relay is neutral: every pad is off
     const r2 = B.radiusMetres * B.radiusMetres, dur = Math.round((B.seconds + (B.fadeSeconds ?? 0)) * sim.d.constants.tickRate);
     for (let s = 0; s < sim.hi; s++) {
         if (!sim.alive[s] || sim.team[s] > 1)
@@ -245,7 +249,7 @@ function boostStep(F, sim, O) {
             continue;
         for (let p = 0; p < F.pads.length; p++) {
             const pad = F.pads[p];
-            if (pad.team !== sim.team[s] || (sim.x[s] - pad.x) ** 2 + (sim.z[s] - pad.z) ** 2 > r2)
+            if ((own >= 0 ? own : pad.team) !== sim.team[s] || (sim.x[s] - pad.x) ** 2 + (sim.z[s] - pad.z) ** 2 > r2)
                 continue;
             const id = sim.eid[s], had = F.boosted.get(id) ?? 0;
             F.boosted.set(id, t + dur);
@@ -255,6 +259,14 @@ function boostStep(F, sim, O) {
         }
     }
 }
+/** Who the pads work for: the Boost Relay's holder; -2 when it is neutral; -1 (no relay on the map): each pad its own side. */
+function padOwner(F) {
+    const i = F.boostObj ?? -1;
+    if (i < 0 || !F.objs[i])
+        return -1;
+    return F.objs[i].owner >= 0 ? F.objs[i].owner : -2;
+}
+exports.padOwner = padOwner;
 /** Speed multiplier from a boost pad for slot s. */
 function boostMul(F, sim, s) {
     const u = F.boosted.get(sim.eid[s]);
@@ -315,7 +327,7 @@ function objHud(F, sim) {
         o: F.objs.map((o) => [o.kind, o.owner, Math.round(o.prog / o.need * 100), o.by, o.contested ? 1 : 0,
             o.kind === "titan" ? (F.titans.length ? 100 : Math.round(o.charge / O.titan.chargeSeconds * 100)) : o.kind === "cloak" ? Math.round(o.charge / O.cloak.chargeEverySeconds * 100) : o.kind === "laser" && o.owner >= 0 ? Math.max(0, Math.round((o.next - sim.tick) / tr)) : 0,
             o.x, o.z]),
-        pads: F.pads.map((p) => [p.x, p.z, p.team, p.yaw]),
+        pads: F.pads.map((p) => { const own = padOwner(F); const tm = own === -1 ? p.team : own === -2 ? -1 : own; return [p.x, p.z, tm, tm >= 0 && tm !== p.team ? p.yaw + Math.PI : p.yaw]; }),
         cloak: F.cloakCharges.slice(),
         fields: F.cloaks.map((c) => [Math.round(c.x), Math.round(c.z), c.r, c.team, Math.max(0, Math.ceil((c.until - sim.tick) / tr))]),
         titans: F.titans.slice(),
@@ -340,7 +352,7 @@ function objDuty(F, sim, team, pid, places) {
         if (o.owner === team && !o.contested)
             continue;
         for (const q of places) {
-            const dd = Math.hypot(q.x - o.x, q.z - o.z) - (o.kind === "laser" || o.kind === "titan" ? 250 : 0);
+            const dd = Math.hypot(q.x - o.x, q.z - o.z) - (o.kind === "laser" || o.kind === "titan" ? 250 : o.kind === "boost" ? 150 : 0);
             if (!best || dd < best.dd)
                 best = { obj: i, pid: q.pid, dd };
         }

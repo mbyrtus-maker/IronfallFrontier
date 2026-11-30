@@ -965,6 +965,9 @@ function onWorkerMsg(ev) {
             if (m.from !== pilotId)
                 notify(`${(playerName(m.from) || "PILOT").toUpperCase()} → ${m.to === pilotId ? "YOU" : (botNameOf(m.to) ?? (playerName(m.to) || "PILOT")).toUpperCase()}: “${esc(m.text)}”`, "talk");
             break;
+        case "log":
+            console.log(m.text);
+            break;
         case "flCloakRes":
             if (m.reason) {
                 notify(m.reason === "noCharges" ? "NO CLOAK CHARGES · hold the Cloak Generator to earn them" : `CLOAK · ${m.reason}`, "warn");
@@ -10089,7 +10092,7 @@ function updateHud(now, frameDt) {
     // ---- top bar: stockpile, pilot reserve (C11: in place of Command Points), units (both views)
     const units = rendered.filter((e) => e.team === 0 && !cd.tStructure[e.type] && !cd.tPilot[e.type]).length;
     const eh = teamRes ? (0, c2_ts_1.econHud)(teamRes.ore, teamRes.gas, views.length ? views[views.length - 1].mining : null) : null;
-    const tb = teamRes && eh ? `<span${eh.oreFull ? ' style="color:#ffd23c"' : ""}>${eh.ore.replace(/^ORE (\d+)/, "ORE <b>$1</b>")}</span><span${eh.gasFull ? ' style="color:#ffd23c"' : ""}>${eh.gas.replace(/^GAS (\d+)/, "GAS <b>$1</b>")}</span>${(0, c11_ts_1.pilotHud)(teamRes.pilots).html}<span>UNITS <b>${units}</b></span>${c9NoGasTop()}${stratTopbar()}` : "";
+    const tb = teamRes && eh ? `<span${eh.oreFull ? ' style="color:#ffd23c"' : ""}>${eh.ore.replace(/^ORE (\d+)/, "ORE <b>$1</b>")}</span><span${eh.gasFull ? ' style="color:#ffd23c"' : ""}>${eh.gas.replace(/^GAS (\d+)/, "GAS <b>$1</b>")}</span>${(0, c11_ts_1.pilotHud)(teamRes.pilots).html}<span>UNITS <b>${units}</b></span>${flEconNow ? `<span class="crTop" title="Your credits: spend them on grades at your Command Core (K)">CREDITS <b>₵${flEconNow.cr}</b>${flEconNow.bounty ? ` · bounty ₵${flEconNow.bounty}` : ""}${flEconNow.behind ? " · +25%" : ""}</span>` : ""}${c9NoGasTop()}${stratTopbar()}` : "";
     if ($("topbar").dataset.h !== tb) {
         $("topbar").innerHTML = tb;
         $("topbar").dataset.h = tb;
@@ -12244,8 +12247,8 @@ function flDropResult(reason) {
 let flObjNow = null;
 const flTitanIds = new Set();
 const flObjFx = []; // {k: warn | beam | shell | cloak, x, z, sx, sz, t0, dur, team}
-const OBJ_NAME = { laser: "ORBITAL UPLINK", titan: "TITAN BAY", mortar: "MORTAR EMPLACEMENT", cloak: "CLOAK GENERATOR" };
-const OBJ_ICON = { laser: "⌖", titan: "♜", mortar: "✸", cloak: "◌" };
+const OBJ_NAME = { laser: "ORBITAL UPLINK", titan: "TITAN BAY", mortar: "MORTAR EMPLACEMENT", cloak: "CLOAK GENERATOR", boost: "BOOST RELAY" };
+const OBJ_ICON = { laser: "⌖", titan: "♜", mortar: "✸", cloak: "◌", boost: "»" };
 const OBJ_COL = [[0.3, 0.85, 1], [1, 0.36, 0.26], [0.82, 0.82, 0.76]];
 const objStats = { drawn: 0, beams: 0, shells: 0, fields: 0, faint: 0 };
 const mortarAim = new Map();
@@ -12288,6 +12291,10 @@ function flObjMeshes(now) {
                 flInstT("objcloak", x, gy, z, 0.5, 0.5, team);
             else if (kind === "mortar")
                 flInstT("objmortar", x, gy, z, 0.8, mortarAim.get(i) ?? 0.8, team);
+            else if (kind === "boost") { // the Boost Relay: a big pad with its spire; it turns every lane pad on for its holder
+                flInstT("objboost", x, gy + 0.02, z, now / 6000, now / 6000, team, 1.7);
+                flInstT("objcloak", x, gy, z, 0, 0, team, 0.55);
+            }
             else if (kind === "titan") { // the bay: a revetment; the dormant Titan crouched in it until it stands up
                 flInstT("objmortar", x, gy, z, 2.3, 2.3, team, 1.45);
                 if (!O.titans.length)
@@ -12375,6 +12382,9 @@ function onObjEffect(e) {
     const y = (0, terrain_gen_ts_1.sampleHeight)(hm, e.v1, e.v2);
     switch (e.d) {
         case 0: // captured
+            if (ob && ob[0] === "boost")
+                notify(ours ? "BOOST RELAY CAPTURED · all six lane pads now boost your side" : "THE HEGEMONY TOOK THE BOOST RELAY · the lane pads boost them now", ours ? "good" : "bad");
+            else
             notify(ours ? `${name} CAPTURED${e.c ? ` · +₵${flObjPay()} each` : ""}` : `THE HEGEMONY TOOK THE ${name}`, ours ? "good" : "bad");
             snd.ui(ours ? "confirm" : "error");
             break;
@@ -12467,6 +12477,8 @@ function flObjTags() {
         let st = cont ? "CONTESTED" : owner !== by && by >= 0 && prog > 0 ? `${by === 0 ? "CAPTURING" : "ENEMY CAPTURING"} ${prog}%` : who;
         if (kind === "titan" && owner >= 0 && !cont)
             st += O.titans.length ? " · Titan up" : ` · Titan ${charge}%`;
+        if (kind === "boost")
+            st += owner < 0 ? " · lane pads off" : owner === 0 ? " · your lane pads are live" : " · the Hegemony has the lane pads";
         tag(x, gy + (kind === "laser" ? 19 : kind === "cloak" ? 15 : 11), z, `<b>${OBJ_ICON[kind]} ${OBJ_NAME[kind]}</b> · ${st}${near && owner !== 0 && !cont ? " · <i>hold the ring</i>" : ""}`, `pingTag flObj ${owner === 0 ? "us" : owner === 1 ? "them" : "nt"}`);
     }
 }
@@ -12495,7 +12507,7 @@ function flObjMinimap(g, k) {
         g.save();
         g.translate(px, pz);
         g.rotate(yaw);
-        g.strokeStyle = team === 0 ? "#4fd8ff" : "#ff5a42";
+        g.strokeStyle = team === 0 ? "#4fd8ff" : team === 1 ? "#ff5a42" : "rgba(200,196,180,0.6)";
         g.lineWidth = 1.6;
         g.beginPath();
         g.moveTo(-3, -3);
@@ -14082,6 +14094,9 @@ G.__ironfall = {
     flObj() { return { now: flObjNow, stats: { ...objStats }, fx: flObjFx.map((f) => [f.k, Math.round(f.x), Math.round(f.z)]) }; },
     flTestObj(i, team, extra) { send({ t: "flTestObj", i, team, ...(extra ?? {}) }); },
     flTestGrade(team, type, g) { send({ t: "flTestGrade", team, type, g }); },
+    flTestCredits(n) { send({ t: "flTestCredits", n }); },
+    flTestDrive(type) { send({ t: "flTestDrive", type }); },
+    sndStats() { return { fam: snd.lastFamily, fires: snd.fireCount ?? null, samples: snd.weaponSamplesPlayed }; },
     upStats() { return { ...upStats, vg: [...flVgAll] }; },
     flTestKill(name, died) { const q = flBotsNow.find((r) => r[1] === name); if (!q) return null; flPilotKill(died ? { a: q[0], b: pilotId } : { a: pilotId, b: q[0] }); return q[0]; }, // test aid: trash talk / taunts
     feedNow() { return feedLog.slice(-6); },

@@ -51,7 +51,7 @@ function familyOf(weaponId, damageType) {
  * pilot rifle, not an LMG).
  */
 exports.MG_SAMPLE = {
-    "hammer-machine-gun": 1.0, "carrier-roof-gun": 0.97, "mule-door-gun": 1.04, "strider-chin-guns": 0.94,
+    "hammer-machine-gun": 1.0, "carrier-roof-gun": 0.97, "mule-door-gun": 1.04, "strider-chin-guns": 0.8, // designer 29 Nov: heavier and louder (a chest punch and a crack; it was lost under the walker)
     "dart-gun": 0.9, // Frontline: lower and heavier (it read as a pea shooter at 1.12)
     "salvo-minigun": 1.08, "bunker-hmg": 0.88,
     "sentry-turret-gun": 0.98, "gun-tower-mg": 0.92, // designer 21 Nov: the turrets' machine guns

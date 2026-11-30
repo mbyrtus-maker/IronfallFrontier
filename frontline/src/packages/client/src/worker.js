@@ -914,9 +914,9 @@ function queryUnits(ids) {
 /** Frontline: is the pilot (on foot or seated) within 140 m of its team's Command Core? Kit changes only happen there. */
 function flAtCore(s, pilotId) {
     const p = s.pilot(pilotId);
-    if (!p)
-        return false;
-    const e = s.entity(p.state === 0 ? p.vehicle : p.entity);
+    if (!p || p.state === 2)
+        return true; // dead: waiting at the Command Core to drop again (designer 29 Nov)
+    const e = s.entity(p.state === 0 || p.state === 4 ? p.vehicle : p.entity); // (4: sheltering inside a building, e.g. the Core)
     if (!e)
         return false;
     for (let o = 0; o < s.hi; o++)
@@ -1048,6 +1048,21 @@ ctx.onmessage = (ev) => {
                     if (m.cloak !== undefined) sim.fkit.cloakCharges[m.team] = m.cloak;
                     if (m.next !== undefined) o.next = sim.tick + m.next;
                 }
+                break;
+            case "flTestDrive": { // test aid: a vehicle beside the player, boarded as its driver
+                const p = sim && sim.pilot(scen.pilotId), e = p && sim.entity(p.state === 0 ? p.vehicle : p.entity);
+                if (e) {
+                    if (p.state === 0)
+                        sim.exit(scen.pilotId, p.team);
+                    const t = sim.d.typeIds.indexOf(String(m.type)), id = t >= 0 ? sim.spawnUnit(String(m.type), p.team, e.x + sim.d.tRadius[t] + 1.5, e.z, { crew: "none" }) : 0;
+                    const r = id ? sim.enter(scen.pilotId, id, sim.d.tDriverSeat[t], p.team) : null;
+                    ctx.postMessage({ t: "log", text: `flTestDrive ${m.type} ${JSON.stringify(r)}` });
+                }
+                break;
+            }
+            case "flTestCredits": // test aid
+                if (sim && sim.fkit)
+                    sim.fkit.credits.set(0, m.n);
                 break;
             case "flTestGrade": // test aid: sets a team's vehicle grade
                 if (sim.fkit)

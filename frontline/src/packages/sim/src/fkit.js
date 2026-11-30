@@ -120,6 +120,7 @@ class FKit {
     cloakCharges = [0, 0];
     titans = [];
     objDuty = [null, null];
+    boostObj = -1;
     objInited = false;
     constructor(sim) {
         this.sim = sim;

@@ -2124,6 +2124,12 @@
           "x": 2240,
           "z": 2240,
           "captureSeconds": 18
+        },
+        {
+          "kind": "boost",
+          "x": 1500,
+          "z": 1500,
+          "captureSeconds": 20
         }
       ],
       "laser": {
@@ -2204,7 +2210,8 @@
         ],
         "fadeSeconds": 2,
         "footMul": 1.4,
-        "_doc": "Designer 29 Nov: a pad is an afterburner kick like the Dart's full boost (60 / 32 m/s = 1.9x) for 3 s, easing off over 2 s; pilots on foot get footMul."
+        "_doc": "Designer 29 Nov: a pad is an afterburner kick like the Dart's full boost (60 / 32 m/s = 1.9x) for 3 s, easing off over 2 s; pilots on foot get footMul.",
+        "_doc2": "Designer 29 Nov: the pads belong to whoever holds the Boost Relay at the map centre (neutral: all pads off); they point toward the holder's enemy."
       }
     }
   }
