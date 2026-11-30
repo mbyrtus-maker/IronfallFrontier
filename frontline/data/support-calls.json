@@ -367,6 +367,10 @@
           "trooper-squad",
           "sapper-team"
         ]
+      },
+      "frontline": {
+        "delaySeconds": 6,
+        "_note": "Designer 29 Nov: three crates around the beacon: a trooper squad, a Lancer and a Dart scout"
       }
     },
     {

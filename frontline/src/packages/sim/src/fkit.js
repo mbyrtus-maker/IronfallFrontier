@@ -80,6 +80,12 @@ function fkitRules(d) {
 }
 /** Frontline: mOvh value of a laser locked by overheating until its cell is swapped. */
 exports.CELL_STUCK = 2 ** 30;
+/** Designer 29 Nov: the three Reinforcements crates around beacon (x, z): unit and spot (the client draws the crates there). */
+function reinfSpots(beaconId, x, z) {
+    const a0 = (beaconId * 2.39996) % (Math.PI * 2), r = 15;
+    return ["trooper-squad", "lancer", "dart"].map((unit, k) => ({ unit, x: x + Math.cos(a0 + k * 2.0944) * r, z: z + Math.sin(a0 + k * 2.0944) * r }));
+}
+exports.reinfSpots = reinfSpots;
 class FKit {
     R;
     /** player -> kit {role, gun, laser, grenade, armour} */
@@ -269,6 +275,24 @@ class FKit {
             }
         }
         this.pods = this.pods.filter((q) => q.left > 0 && sim.tick < q.until);
+    }
+    /**
+     * Designer 29 Nov: Reinforcements drops three crates around the beacon: a trooper squad, a Lancer and a Dart scout.
+     * The spots (reinfSpots) are shared with the client, which draws the crates there. All come down crewed (designer 29 Nov)
+     * and hold the spot a minute.
+     */
+    reinforceDrop(sim, team, x, z, beaconId, caller) {
+        const tr = sim.d.constants.tickRate;
+        let n = 0;
+        for (const sp of reinfSpots(beaconId, x, z)) {
+            const r = sim.trySpawnUnit(sp.unit, team, sim.clampMap(sp.x), sim.clampMap(sp.z), { crew: "full" }); // designer 29 Nov: they come down crewed
+            const ids = (r && r.ok && r.ids) || [];
+            for (const u of ids) {
+                n++;
+                this.held.set(u, sim.tick + 60 * tr); // they hold the drop point a minute, then join the lane
+            }
+        }
+        return n;
     }
     // ---- reinforcements: a Mule from the base flies AI troops to the beacon
     reinforce(sim, team, x, z) {

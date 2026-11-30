@@ -46,6 +46,7 @@ const fb1_ts_1 = require("./fb1.js");
 const fort1_ts_1 = require("./fort1.js"); // ruling 133
 const c6_ts_5 = require("./c6.js");
 const c6_ts_6 = require("./c6.js");
+const fkit_reinf_1 = require("../../sim/src/fkit.js");
 const calls_ts_1 = require("../../sim/src/calls.js");
 const b2_prod_ts_1 = require("./b2-prod.js");
 const c4_ts_1 = require("./c4.js");
@@ -2143,18 +2144,27 @@ catch { /* no storage */ } return FL_DEFAULT ? { ...FL_DEFAULT } : null; })();
  * Frontline unlocks (designer 19 Nov: "revise all the token unlocks"): the kit's choices map onto the profile's unlock
  * pools. A choice that is not owned falls back to the standard kit's.
  */
-const FL_POOL = { gun: "flGuns", laser: "flType", role: "flSlot2", grenade: "flGrenades", armour: "flArmour", slot3: "flSlot3", calls: "flCalls" };
+const FL_POOL = { roleKit: "flRoleKits", gun: "flGuns", laser: "flType", role: "flSlot2", grenade: "flGrenades", armour: "flArmour", slot3: "flSlot3", calls: "flCalls" };
 const flPoolId = (key, val) => key === "laser" ? (val === "1" || val === true ? "laser" : "kinetic") : val;
 const flOwns = (key, val) => progression_ui_ts_1.c7a.flOwns(FL_POOL[key], flPoolId(key, val));
 function flKitSanitize() {
     if (!FL || !flKit)
         return;
     const D = FL.defaultKit;
-    for (const key of ["gun", "role", "grenade", "armour", "slot3"])
-        if (!flOwns(key, flKit[key]))
-            flKit[key] = D[key];
-    if (flKit.laser && !flOwns("laser", true))
-        flKit.laser = false;
+    if (FL.roleKits) { // designer 29 Nov: the role's fixed loadout (an older kit maps onto its role's standard variant)
+        if (!FL.roleKits[flKit.roleKit])
+            flKit.roleKit = Object.keys(FL.roleKits).find((k) => FL.roleKits[k].kit.role === flKit.role && FL.roleKits[k].of === k) ?? (FL.roleKits[flKit.role] ? flKit.role : "assault");
+        if (!flOwns("roleKit", flKit.roleKit))
+            flKit.roleKit = FL.roleKits[flKit.roleKit]?.of ?? "assault";
+        Object.assign(flKit, FL.roleKits[flKit.roleKit].kit);
+    }
+    else {
+        for (const key of ["gun", "role", "grenade", "armour", "slot3"])
+            if (!flOwns(key, flKit[key]))
+                flKit[key] = D[key];
+        if (flKit.laser && !flOwns("laser", true))
+            flKit.laser = false;
+    }
     // designer 22 Nov: click to select, click to deselect, nothing else. The defaults fill only a kit that has no call
     // list yet; before, every redraw topped the list back up to four, so a deselected call-down came straight back
     const fresh = !Array.isArray(flKit.calls);
@@ -2341,6 +2351,10 @@ function flPickerClick(e) {
             c.push(val);
         }
         flKit.calls = c;
+    }
+    else if (key === "roleKit" && FL.roleKits?.[val]) {
+        flKit.roleKit = val;
+        Object.assign(flKit, FL.roleKits[val].kit);
     }
     else
         flKit[key] = key === "laser" ? val === "1" : val;
@@ -5429,7 +5443,7 @@ function onCallEvent(e) {
         let k = 0;
         if (id === "reinforcements") { // Frontline: no blast; the Mule is on its way from the base's side
             if (e.team === 0)
-                notify("REINFORCEMENTS INBOUND · a Mule is flying a trooper squad and a sapper team to your beacon", "good");
+                notify("REINFORCEMENTS INBOUND · three crates: a trooper squad and a crewed Lancer and Dart scout", "good");
         }
         else if (kind === "strike" || kind === "none") {
             // the big explosion: a central fireball, a ring of blasts at the radius, debris; a strong boom; a shake that falls off with distance
@@ -11806,23 +11820,35 @@ function flDropOpen(la, now) {
     flCallStats.opening = (flCallStats.opening ?? 0) + 1;
     return t < 8;
 }
+/** Designer 29 Nov: the beacons with a Reinforcements beacon split into its three crates (fkit reinfSpots: the same spots as the sim). */
+function flCallBeacons() {
+    const out = [];
+    for (const b of currentBeacons()) {
+        if (b.callId !== "reinforcements") {
+            out.push(b);
+            continue;
+        }
+        (0, fkit_reinf_1.reinfSpots)(b.id, b.x, b.z).forEach((sp, k) => out.push({ ...b, id: -(b.id * 8 + k + 1), x: sp.x, z: sp.z, reinf: sp.unit }));
+    }
+    return out;
+}
 function flCallMeshes(now, B, rt) {
     flCallStats.falling = flCallStats.ground = flCallStats.crates = 0;
     if (!isFrontline())
         return;
     const js = data.supportCalls?.calls ?? [];
-    for (const b of currentBeacons()) {
-        const kind = (0, c6_ts_6.callFxKind)(callRules, b.call);
+    for (const b of flCallBeacons()) {
+        const kind = b.reinf ? "drop" : (0, c6_ts_6.callFxKind)(callRules, b.call);
         if (!(0, c6_ts_6.podCall)(kind) || kind === "sentry")
             continue; // the sentry has its own pod
         // the countdown arrives once per snapshot, so the pod would fall in steps: fall along the interpolated render tick
         // (as the sentry pod does) from the beacon's impact tick
         const raw = (B.calls?.beacons ?? []).find((q) => q.id === b.id), secs = raw && raw.impactTick !== undefined ? (raw.impactTick - rt) * dt : b.seconds;
         const la = flPodLand.get(b.id) ?? {};
-        la.seen = now; la.x = b.x; la.z = b.z; la.team = b.team; la.call = b.call;
+        la.seen = now; la.x = b.x; la.z = b.z; la.team = b.team; la.call = b.call; la.reinf = !!b.reinf;
         flPodLand.set(b.id, la);
         if (kind === "drop") { // the vehicle crate (flDropHeight: falls fast, the thrusters brake the last 70 m)
-            const unit = js.find((c) => c.id === b.callId)?.params?.deliversUnit, t = unit ? cd.typeIds.indexOf(unit) : -1;
+            const unit = b.reinf ?? js.find((c) => c.id === b.callId)?.params?.deliversUnit, t = unit ? cd.typeIds.indexOf(unit) : -1;
             if (secs > 3.5)
                 continue;
             const S = t >= 0 ? flDropSize(t) : 8, yaw = (b.id * 2.39996) % (Math.PI * 2), gy = (0, terrain_gen_ts_1.sampleHeight)(hm, b.x, b.z);
@@ -11854,11 +11880,11 @@ function flCallMeshes(now, B, rt) {
         }
     }
     // a pod that has just touched down stays on the ground until its pickup zone (or resupply pod) shows up
-    const live = new Set(currentBeacons().map((b) => b.id));
+    const live = new Set(flCallBeacons().map((b) => b.id));
     for (const [id, la] of flPodLand) {
         if (live.has(id))
             continue;
-        const kind = (0, c6_ts_6.callFxKind)(callRules, la.call), drop = kind === "drop";
+        const kind = la.reinf ? "drop" : (0, c6_ts_6.callFxKind)(callRules, la.call), drop = kind === "drop";
         if (drop && la.drop) { // the crate opens (walls fall), then sinks away
             la.landedAt ??= now;
             let keep = true;

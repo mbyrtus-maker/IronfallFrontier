@@ -20,13 +20,13 @@ const pilotkit_ts_1 = require("./pilotkit.js");
 exports.BOT_PLAYER_MIN = 100;
 function isBotPlayer(player) { return player >= exports.BOT_PLAYER_MIN; }
 const ROSTER = [
-    { team: 0, player: 100, name: "Vance", lane: 0, kit: { role: "sniper", gun: "marksman", laser: false, grenade: "sticky", armour: "light", calls: ["precision-strike", "sensor-sweep", "smoke-screen", "scout-drop"] } },
-    { team: 0, player: 101, name: "Okoro", lane: 1, kit: { role: "heavy", gun: "shotgun", laser: false, grenade: "he", armour: "heavy", calls: ["barrage", "shield-bubble", "hammer-drop", "minefield"] } },
-    { team: 0, player: 102, name: "Reyes", lane: 2, kit: { role: "medic", gun: "carbine", laser: true, grenade: "area", armour: "medium", calls: ["repair-resupply", "smoke-screen", "sentry-gun", "flak-turret"] } },
-    { team: 1, player: 110, name: "Kade", lane: 0, kit: { role: "assault", gun: "carbine", laser: false, grenade: "he", armour: "medium", calls: ["precision-strike", "strafing-run", "emp-burst", "tank-drop"] } },
-    { team: 1, player: 111, name: "Morrow", lane: 1, kit: { role: "heavy", gun: "shotgun", laser: false, grenade: "sticky", armour: "heavy", calls: ["bomb-run", "shield-bubble", "strider-drop", "reinforcements"] } },
-    { team: 1, player: 112, name: "Ishi", lane: 2, kit: { role: "sniper", gun: "marksman", laser: true, grenade: "seeker", armour: "light", calls: ["precision-strike", "recon-drone", "sentry-gun", "lancer-drop"] } },
-    { team: 1, player: 113, name: "Brask", lane: 1, kit: { role: "medic", gun: "carbine", laser: false, grenade: "area", armour: "medium", calls: ["repair-resupply", "minefield", "flak-drop", "salvo-drop"] } },
+    { team: 0, player: 100, name: "Vance", lane: 0, kit: { roleKit: "recon", role: "sniper", gun: "marksman", laser: false, grenade: "sticky", armour: "light", calls: ["precision-strike", "sensor-sweep", "smoke-screen", "scout-drop"] } },
+    { team: 0, player: 101, name: "Okoro", lane: 1, kit: { roleKit: "demolition", role: "heavy", gun: "shotgun", laser: false, grenade: "he", armour: "heavy", calls: ["barrage", "shield-bubble", "hammer-drop", "minefield"] } },
+    { team: 0, player: 102, name: "Reyes", lane: 2, kit: { roleKit: "medic", role: "medic", gun: "carbine", laser: true, grenade: "area", armour: "medium", calls: ["repair-resupply", "smoke-screen", "sentry-gun", "flak-turret"] } },
+    { team: 1, player: 110, name: "Kade", lane: 0, kit: { roleKit: "assault", role: "assault", gun: "carbine", laser: false, grenade: "he", armour: "medium", calls: ["precision-strike", "strafing-run", "emp-burst", "tank-drop"] } },
+    { team: 1, player: 111, name: "Morrow", lane: 1, kit: { roleKit: "heavy", role: "heavy", gun: "shotgun", laser: false, grenade: "sticky", armour: "heavy", calls: ["bomb-run", "shield-bubble", "strider-drop", "reinforcements"] } },
+    { team: 1, player: 112, name: "Ishi", lane: 2, kit: { roleKit: "antimateriel", role: "sniper", gun: "marksman", laser: true, grenade: "seeker", armour: "light", calls: ["precision-strike", "recon-drone", "sentry-gun", "lancer-drop"] } },
+    { team: 1, player: 113, name: "Brask", lane: 1, kit: { roleKit: "combatmedic", role: "medic", gun: "carbine", laser: false, grenade: "area", armour: "medium", calls: ["repair-resupply", "minefield", "flak-drop", "salvo-drop"] } },
 ];
 const THINK = 20; // ticks between decisions per bot (staggered)
 class FlBots {
@@ -69,7 +69,8 @@ class FlBots {
         const k = this.nextI++, a = k * 1.3;
         const at = this.startSpot(sim, r, cs);
         const id = sim.spawnPilot(r.team, at.px, at.pz, { player: r.player });
-        F.setKit(sim, r.player, { ...F.kitOf(r.player), ...r.kit });
+        const RK = sim.d.raw.constants.frontline?.roleKits?.[r.kit.roleKit]; // designer 29 Nov: the role's fixed loadout
+        F.setKit(sim, r.player, { ...F.kitOf(r.player), ...r.kit, ...(RK ? RK.kit : {}) });
         const cst = sim.callState?.();
         if (cst && sim.callRules) // the call-down loadout (setKit applies it to pilots it finds; make sure)
             cst.caller(id).loadout = r.kit.calls.map((c) => sim.callRules.ids.indexOf(c)).filter((i) => i >= 0 && !sim.callRules.fixed.includes(i));

@@ -32,6 +32,8 @@ exports.CALL_FX_SENTRY = 7, exports.CALL_FX_MINES = 8, exports.CALL_FX_SMOKE = 9
 exports.CALL_FX_REPAIR = 13, exports.CALL_FX_SUPPLY = 14;
 /** Designer 21 Nov: Repair & Resupply: a station building (params.building) that repairs and refills around it for params.durationSeconds. */
 exports.CALL_FX_DEPOT = 15;
+/** Designer 29 Nov: Reinforcements (Frontline): three crates around the beacon (fkit.reinforceDrop). */
+exports.CALL_FX_REINF = 16;
 /** CALL_EFFECT sub-kinds (event flags & 15). */
 exports.CE_SHELL = 0, exports.CE_LINE = 1;
 /** w2a CALL_EFFECT sub-kinds: a lasting effect started (d: sentry entity id / mines laid / entities disabled), ended,
@@ -73,7 +75,7 @@ const FX_BY_ID = { "precision-strike": exports.CALL_FX_STRIKE, "resupply-pod": e
     "rocket-tube-drop": exports.CALL_FX_POD, // ruling 133: the fixed anti-armour slot (a one-weapon pod)
     // Frontline: vehicle drops, the slot 3 weapon pod, reinforcements flown in by Mule (fkit.ts)
     "tank-drop": exports.CALL_FX_DROP, "gunship-drop": exports.CALL_FX_DROP, "mech-drop": exports.CALL_FX_DROP, "slot3-drop": exports.CALL_FX_POD,
-    "reinforcements": 15 };
+    "reinforcements": exports.CALL_FX_REINF };
 /** CALL_QUEUED / CALL_IMPACT flags. */
 exports.CF_MERGED = 1;
 /** Ruling 128: the beacon was thrown (ACT_THROW_CALL) and settled; it carries a height and may ride an entity (Beacon.att). */

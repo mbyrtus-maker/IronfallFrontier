@@ -1190,7 +1190,8 @@
         "repair-resupply",
         "sentry-gun",
         "tank-drop"
-      ]
+      ],
+      "roleKit": "assault"
     },
     "canopyNeedsShieldDown": true,
     "slot3": {
@@ -1329,6 +1330,152 @@
     "playerVehicleTagSeconds": 45,
     "_emptyVehiclesNote": "Designer 22 Nov: AI pilots of both sides man an empty vehicle within aiEmptyVehicleRadiusMetres before running back to base (or one they pass); a vehicle a player summoned or was in is left alone until playerVehicleTagSeconds after the player was last aboard.",
     "aiVehicleDrops": "named",
-    "_aiVehicleDropsNote": "Designer 22 Nov: the named AI pilots use every call-down in their kit, vehicle drops included (ground ones: they cannot fly); the other AI (commander, crews) never call vehicle drops."
+    "_aiVehicleDropsNote": "Designer 22 Nov: the named AI pilots use every call-down in their kit, vehicle drops included (ground ones: they cannot fly); the other AI (commander, crews) never call vehicle drops.",
+    "roleKits": {
+      "assault": {
+        "name": "Assault",
+        "of": "assault",
+        "blurb": "Front-line rifleman: carbine, heavy machine gun, HE grenades, anti-tank rockets",
+        "kit": {
+          "role": "assault",
+          "gun": "carbine",
+          "laser": false,
+          "grenade": "he",
+          "armour": "medium",
+          "slot3": "rocket-tube"
+        }
+      },
+      "breacher": {
+        "name": "Breacher",
+        "of": "assault",
+        "blurb": "Close-quarters assault: shotgun, heavy machine gun, sticky grenades, heavy armour, grenade launcher",
+        "kit": {
+          "role": "assault",
+          "gun": "shotgun",
+          "laser": false,
+          "grenade": "sticky",
+          "armour": "heavy",
+          "slot3": "heavy-grenade-launcher"
+        }
+      },
+      "trooper": {
+        "name": "Skirmisher",
+        "of": "assault",
+        "blurb": "Mid-range and anti-air: pulse rifle, heavy machine gun, seeker grenades, flak gun",
+        "kit": {
+          "role": "assault",
+          "gun": "trooper",
+          "laser": true,
+          "grenade": "seeker",
+          "armour": "medium",
+          "slot3": "flak-gun"
+        }
+      },
+      "sniper": {
+        "name": "Sniper",
+        "of": "sniper",
+        "blurb": "Long-range marksman: dual machine pistols, long rifle, seeker grenades, light armour, guided missiles",
+        "kit": {
+          "role": "sniper",
+          "gun": "dual",
+          "laser": false,
+          "grenade": "seeker",
+          "armour": "light",
+          "slot3": "guided-missile-launcher"
+        }
+      },
+      "antimateriel": {
+        "name": "Anti-materiel",
+        "of": "sniper",
+        "blurb": "Vehicle hunter: pulse pistol, anti-materiel rifle, sticky grenades, rail driver",
+        "kit": {
+          "role": "antimateriel",
+          "gun": "pistol",
+          "laser": true,
+          "grenade": "sticky",
+          "armour": "medium",
+          "slot3": "pilot-rail-driver"
+        }
+      },
+      "recon": {
+        "name": "Recon",
+        "of": "sniper",
+        "blurb": "Spotter: beam marksman rifle, long rifle, area grenades, light armour, missile silo targeter",
+        "kit": {
+          "role": "sniper",
+          "gun": "marksman",
+          "laser": true,
+          "grenade": "area",
+          "armour": "light",
+          "slot3": "silo-targeter"
+        }
+      },
+      "heavy": {
+        "name": "Heavy",
+        "of": "heavy",
+        "blurb": "Anti-armour: shotgun, rocket tube, HE grenades, heavy armour, laser cannon",
+        "kit": {
+          "role": "heavy",
+          "gun": "shotgun",
+          "laser": false,
+          "grenade": "he",
+          "armour": "heavy",
+          "slot3": "pilot-laser-cannon"
+        }
+      },
+      "demolition": {
+        "name": "Demolition",
+        "of": "heavy",
+        "blurb": "Siege breaker: grenade launcher, rocket tube, demo charge, heavy armour, mortar",
+        "kit": {
+          "role": "heavy",
+          "gun": "launcher",
+          "laser": false,
+          "grenade": "demo",
+          "armour": "heavy",
+          "slot3": "pilot-mortar"
+        }
+      },
+      "skyguard": {
+        "name": "Skyguard",
+        "of": "heavy",
+        "blurb": "Air defence: carbine, rocket tube, seeker grenades, heavy armour, guided missiles",
+        "kit": {
+          "role": "heavy",
+          "gun": "carbine",
+          "laser": false,
+          "grenade": "seeker",
+          "armour": "heavy",
+          "slot3": "guided-missile-launcher"
+        }
+      },
+      "medic": {
+        "name": "Medic",
+        "of": "medic",
+        "blurb": "Support: pulse carbine, medic gun, area grenades, light armour, flak gun",
+        "kit": {
+          "role": "medic",
+          "gun": "carbine",
+          "laser": true,
+          "grenade": "area",
+          "armour": "light",
+          "slot3": "flak-gun"
+        }
+      },
+      "combatmedic": {
+        "name": "Combat medic",
+        "of": "medic",
+        "blurb": "Frontline support: scatter laser, medic gun, HE grenades, medium armour, grenade launcher",
+        "kit": {
+          "role": "medic",
+          "gun": "shotgun",
+          "laser": true,
+          "grenade": "he",
+          "armour": "medium",
+          "slot3": "heavy-grenade-launcher"
+        }
+      }
+    },
+    "_roleKitsNote": "Designer 29 Nov: a fixed loadout per role (no slot choices); the base four are free, the variants are sidegrade unlocks (flRoleKits). Only the call-downs are chosen."
   }
 }

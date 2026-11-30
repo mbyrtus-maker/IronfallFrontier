@@ -216,13 +216,23 @@ function loadoutHtml(FL, kit, data, lock = null) {
         return card("calls", id, i >= 0, id, callName(id), (c?.frontline?.cooldownSeconds ?? c?.cooldownSeconds) ? `cooldown ${c?.frontline?.cooldownSeconds ?? c.cooldownSeconds} s` : "", i >= 0 ? "✓" : ""); // designer 21 Nov: a plain select / deselect tick, no pick-order numbers
     }).join("");
     const roleW = data.weapons.find((x) => x.id === FL.roles[kit.role]?.weapon);
-    return `<div class="lo">`
-        + group("Weapons", step(1, "Slot 1 · primary", `${gun?.name ?? ""}${laser ? " · laser" : ""}`, slot1, "", type)
-            + step(2, "Slot 2 · secondary", roleW ? title(roleW.name.replace(/^Pilot /, "")) : "", slot2))
-        + group("Gear", step(3, "Grenade", FL.grenades[kit.grenade]?.name ?? "", nades)
-            + step(4, "Armour", `${FL.armour[kit.armour]?.name ?? ""} armour`, arm))
-        + group("Support", step(5, "Slot 3 · call-down weapon", FL.slot3?.[kit.slot3] ?? "", s3, "dropped in a pod when you call it")
-            + step(6, `Call-downs`, `${kit.calls.length} of 4 selected`, calls, "click to select or deselect · up to four"))
-        + (lock ? `<div class="lo-tokens"><button data-k="ui" data-v="hideLocked" class="lo-filter${lock.hide ? " on" : ""}" title="show or hide the options you have not unlocked yet">${lock.hide ? "☑" : "☐"} Hide locked${lock.hide && hidden ? ` (${hidden})` : ""}</button> <b>${lock.tokens}</b> unlock token${lock.tokens === 1 ? "" : "s"} · three per rank (four at every fifth)${lock.hide ? "" : " · click a locked option twice to unlock it"}</div>` : "")
-        + `</div>`;
+    if (FL.roleKits) {
+        // designer 29 Nov: a fixed loadout per role; the role (or an unlocked variant of it) is the only weapon choice
+        const wn = (id) => { const w = data.weapons.find((x) => x.id === id); return w ? title(w.name.replace(/^Pilot /, "")) : id; };
+        const kitLine = (k) => { const g = FL.guns[k.gun]; return [g ? `${g.name}${k.laser ? " (laser)" : ""}` : "", wn(FL.roles[k.role]?.weapon), FL.grenades[k.grenade]?.name.replace(/ grenade$/, ""), `${FL.armour[k.armour]?.name} armour`, FL.slot3?.[k.slot3]].filter(Boolean).join(" · "); };
+        const iconOf = { assault: "assault", sniper: "sniper", heavy: "heavy", medic: "medic", antimateriel: "antimateriel" };
+        const cur = FL.roleKits[kit.roleKit] ?? FL.roleKits.assault;
+        let roles = "";
+        for (const base of ["assault", "sniper", "heavy", "medic"]) {
+            const vs = Object.entries(FL.roleKits).filter(([, r]) => r.of === base);
+            roles += `${vs.map(([k, r]) => card("roleKit", k, kit.roleKit === k, iconOf[r.kit.role] ?? r.kit.role, r.name, k === base ? "standard" : `variant of ${FL.roleKits[base].name}`)).join("")}`;
+        }
+        return `<div class="lo">`
+            + group("Role", step(1, "Role", cur.name, roles, "each role has a fixed loadout · variants are unlocks")
+                + `<div class="lo-kitline"><b>${esc(cur.name)}</b> · ${esc(kitLine(kit))}<br><span class="muted">${esc(cur.blurb ?? "")}</span></div>`)
+            + group("Support", step(2, `Call-downs`, `${kit.calls.length} of 4 selected`, calls, "click to select or deselect · up to four"))
+            + (lock ? `<div class="lo-tokens"><button data-k="ui" data-v="hideLocked" class="lo-filter${lock.hide ? " on" : ""}" title="show or hide the options you have not unlocked yet">${lock.hide ? "☑" : "☐"} Hide locked${lock.hide && hidden ? ` (${hidden})` : ""}</button> <b>${lock.tokens}</b> unlock token${lock.tokens === 1 ? "" : "s"} · three per rank (four at every fifth)${lock.hide ? "" : " · click a locked option twice to unlock it"}</div>` : "")
+            + `</div>`;
+    }
+    return "";
 }

@@ -196,7 +196,7 @@
     "larger-reserve"
   ],
   "frontline": {
-    "_note": "Designer 22 Nov: unlocks for new items only (everything already in the game is free); 3 tokens a rank (+1 at each bonusTokenRanks: 93 by rank 30, the whole list costs about 80). Med beacon and Ammo cache dropped from the plan; the Carrier is not a spawn point.",
+    "_note": "Designer 29 Nov: roles have fixed loadouts; the variants are sidegrade unlocks (flRoleKits); weapon-slot unlocks are gone (their tokens are refunded). New call-downs and drops stay token unlocks. 3 tokens a rank (+1 at bonus ranks).",
     "bonusTokenRanks": [
       5,
       10,
@@ -226,19 +226,14 @@
         "lancer-drop": 2,
         "carrier-drop": 3
       },
-      "flGuns": {
-        "pistol": 1,
-        "trooper": 1
-      },
-      "flSlot2": {
-        "antimateriel": 2
-      },
-      "flGrenades": {
-        "demo": 2
-      },
-      "flSlot3": {
-        "pilot-rail-driver": 2,
-        "pilot-mortar": 2
+      "flRoleKits": {
+        "breacher": 1,
+        "trooper": 1,
+        "antimateriel": 2,
+        "recon": 1,
+        "demolition": 2,
+        "skyguard": 1,
+        "combatmedic": 1
       }
     },
     "_shelved": {

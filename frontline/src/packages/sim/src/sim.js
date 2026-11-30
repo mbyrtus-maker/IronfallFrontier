@@ -6259,7 +6259,7 @@ class Sim {
             else if (def.fx === calls_ts_1.CALL_FX_RESUPPLY)
                 n = this.fkit ? this.fkit.addPod(this, b.x, b.z, def.count, b.team) : this.callResupply(b.x, b.z, def.count, b.team); // Frontline: a pod of containers
             else if (this.fkit && def.id === "reinforcements")
-                n = this.fkit.reinforce(this, b.team, b.x, b.z); // Frontline: AI troops flown in by Mule from the base
+                n = this.fkit.reinforceDrop(this, b.team, b.x, b.z, b.id, b.caller); // Frontline (designer 29 Nov): three crates, troopers + Lancer + Dart
             else if (def.fx === calls_ts_1.CALL_FX_SWEEP) {
                 const r2 = def.radius * def.radius, until = this.tick + def.durTicks;
                 for (let s = 0; s < this.hi; s++) {
