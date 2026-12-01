@@ -1840,20 +1840,37 @@ function striderLeg() {
     b.hull([[-0.2, 0.78], [1.6, 0.95], [1.9, 1.25], [0.2, 1.35]], 0.76, 0.64); // knee guard
     b.set(STEEL, 0, 8);
     b.ball(L2 - 0.6, 0, 0, 0.58, 0);
-    // sole: a wide armoured base, three clawed toes forward and a spur behind (underside at the foot point)
+    // sole (designer 30 Nov: booted feet, no toes): one armoured boot, +x the toe. A thick sole plate on a heel block and
+    // a forefoot tread (underside at the foot point, y 0), the toe swept up; an armoured upper wrapping the ankle, sloping
+    // down the instep to a steel toe cap; the ankle socket on top
     b.set(DARK, 0, 9);
-    b.cyl(0, 0, 0, 1.35, 1.2, 0.42, 8, "y", true, Math.PI / 8);
+    b.loft([
+        [-1.85, [[0.14, 0.74], [0.24, 0.8], [0.46, 0.8]]],
+        [-1.55, [[0.14, 0.96], [0.24, 1.02], [0.46, 1.02]]],
+        [0.5, [[0.14, 1.14], [0.24, 1.2], [0.46, 1.2]]],
+        [1.9, [[0.14, 1.14], [0.24, 1.2], [0.46, 1.2]]],
+        [2.5, [[0.2, 0.94], [0.3, 1.0], [0.46, 1.0]]],
+        [2.85, [[0.32, 0.56], [0.38, 0.62], [0.46, 0.62]]],
+    ], [0]);
+    b.set(RUBBER, 0, 9);
+    b.box(-1.17, 0.1, 0, 0.56, 0.1, 0.88); // heel block
+    b.hull([[0.0, 0], [2.0, 0], [2.42, 0.22], [0.0, 0.22]], 1.06, 1.06); // forefoot tread, chamfered up under the toe
     b.set(P1, 1, 9);
-    b.cyl(0, 0.42, 0, 1.2, 0.78, 0.38, 8, "y", true, Math.PI / 8);
+    b.loft([
+        [-1.6, [[0.4, 0.78], [0.75, 0.78], [0.95, 0.52]]],
+        [-0.95, [[0.4, 1.05], [1.0, 1.05], [1.3, 0.72]]],
+        [0.75, [[0.4, 1.05], [1.0, 1.05], [1.3, 0.72]]],
+        [1.5, [[0.4, 1.08], [0.72, 1.04], [0.9, 0.7]]],
+        [2.3, [[0.4, 0.92], [0.6, 0.85], [0.7, 0.55]]],
+        [2.7, [[0.4, 0.6], [0.5, 0.55], [0.54, 0.35]]],
+    ], [1]);
     b.set(STEEL, 0, 9);
-    b.cyl(0, 0.8, 0, 0.6, 0.5, 0.35, 8, "y", true);
-    for (const a of [-0.62, 0, 0.62, Math.PI]) {
-        const back = a === Math.PI, r = back ? 1.35 : 1.6;
-        b.set(P2, 1, 9);
-        yawBox(b, Math.cos(a) * r, 0.27, Math.sin(a) * r, a, back ? 0.5 : 0.75, 0.27, 0.33, 0.7, 0.05);
-        b.set(GUN, 0, 9);
-        yawBox(b, Math.cos(a) * (r + (back ? 0.6 : 0.88)), 0.16, Math.sin(a) * (r + (back ? 0.6 : 0.88)), a, 0.22, 0.16, 0.24, 0.35, 0.08);
-    }
+    b.loft([
+        [1.75, [[0.42, 1.14], [0.7, 1.1], [0.9, 0.74]]],
+        [2.3, [[0.42, 0.97], [0.64, 0.9], [0.75, 0.6]]],
+        [2.78, [[0.42, 0.6], [0.52, 0.56], [0.58, 0.36]]],
+    ], [1]); // toe cap
+    b.cyl(0, 1.22, 0, 0.68, 0.6, 0.3, 8, "y", true, Math.PI / 8); // ankle socket
     G2(() => {
         // thigh: a big ram along its underside, armour plate seams, bolt rows, a warm vent and a hazard band at the knee
         b.set(STEEL, 0, 7);
@@ -1898,17 +1915,28 @@ function striderLeg() {
         });
         b.set(P3, 1, 8);
         b.cyl(L2 - 1.0, 0, 0, 0.62, 0.7, 0.5, 8, "x", false); // ankle cowl
-        // sole: bolt ring, toe joints, a lit marker
-        b.set(GUN, 0, 9);
-        for (let i = 0; i < 8; i++) {
-            const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-            b.box(Math.cos(a) * 0.95, 0.81, Math.sin(a) * 0.95, 0.07, 0.04, 0.07);
+        // boot: instep armour ridges, a heel counter, sole cleats, ankle pins, a hazard band and bolts on each flank
+        b.set(P2, 1, 9);
+        for (const x of [0.86, 1.2]) {
+            const y = 1.3 - (x - 0.75) * 0.533;
+            b.hull([[x, y - 0.1], [x + 0.24, y - 0.2], [x + 0.2, y - 0.02], [x + 0.04, y + 0.1]], 0.84, 0.76);
         }
-        b.set(STEEL, 0, 9);
-        for (const a of [-0.62, 0, 0.62, Math.PI])
-            b.ball(Math.cos(a) * 1.05, 0.42, Math.sin(a) * 1.05, 0.26, 0);
-        b.set(HAZARD, 0, 9);
-        b.cyl(0, 0.36, 0, 1.36, 1.33, 0.08, 8, "y", false, Math.PI / 8);
+        b.set(P3, 1, 9);
+        b.hull([[-1.72, 0.44], [-1.5, 0.44], [-1.3, 1.0], [-1.6, 0.86]], 0.62, 0.5); // heel counter
+        b.cyl(0, 1.15, 0, 0.8, 0.74, 0.2, 8, "y", false, Math.PI / 8); // ankle cuff
+        b.set(GUN, 0, 9);
+        b.box(2.62, 0.5, 0, 0.2, 0.13, 0.3); // toe bumper
+        b.mirrored((s) => {
+            b.set(GUN, 0, 9);
+            for (const [x, hw] of [[-1.05, 1.064], [-0.45, 1.117], [0.7, 1.2], [1.25, 1.2], [1.8, 1.2]])
+                b.box(x, 0.2, s * (hw + 0.02), 0.13, 0.2, 0.07); // cleats
+            for (const x of [-0.72, -0.46, 0.46, 0.72])
+                b.box(x, 0.84, s * 1.05, 0.05, 0.05, 0.025);
+            b.set(STEEL, 0, 9);
+            b.cyl(0, 0.8, s * 1.0, 0.27, 0.22, s * 0.14, 8, "z", true); // ankle pin boss
+            b.set(HAZARD, 0, 9);
+            b.box(-0.1, 0.53, s * 1.05, 0.78, 0.045, 0.02);
+        });
     });
     // designer 20 Nov: the leg is drawn WALKER.legScale times larger (twice as tall); pre-shrink its cross-sections (the
     // yoke, thigh and shin across their length, the sole all over) so the drawn leg is long but only ~1.2x as thick
