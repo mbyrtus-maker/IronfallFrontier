@@ -29,4 +29,13 @@ check("it fires its AA rack at an enemy aircraft", shots > 0, { shots, tgt: sim.
 const e = sim.spawnUnit("lancer", 0, 1300, 1500, { crew: "none" }), es = sim.idToSlot.get(e);
 for (let k = 0; k < 12; k++) sim.step();
 check("an empty vehicle's grade weapon is off", sim.mCount[es] === base + 1 && sim.mOn[es * MM + base] === 0);
+// designer 1 Dec: the Flak tank's grade II SAM launcher
+const f = sim.spawnUnit("flak", 0, 1500, 1800, { crew: "full" }), fs = sim.idToSlot.get(f), fb = d.tMountCount[T("flak")];
+F.vgrade.set(T("flak"), 2);
+for (let k = 0; k < 12; k++) sim.step();
+check("grade II Flak carries the SAM launcher", sim.mCount[fs] === fb + 1 && sim.mWeapon[fs * MM + fb] === W("up-sam") && sim.mOn[fs * MM + fb] === 1, { mc: sim.mCount[fs], fb });
+const g2 = sim.spawnUnit("wasp", 1, 1500 + 180, 1800, { crew: "full" });
+let sam = 0;
+for (let k = 0; k < 10 * tr; k++) { sim.step(); if (sim.cooldown[fs * MM + fb] > 0.5) sam++; }
+check("it fires SAMs at an enemy aircraft", sam > 0, { sam });
 process.exit(0);

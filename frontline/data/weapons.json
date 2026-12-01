@@ -1397,6 +1397,29 @@
     "notes": "Designer 29 Nov: a vehicle grade's added anti-air rack (fires on its own at aircraft)."
   },
   {
+    "id": "up-sam",
+    "name": "SAM launcher (upgrade)",
+    "damageType": "flak",
+    "damage": 220,
+    "shotsPerSecond": 0.6,
+    "range": 700,
+    "projectileSpeed": 190,
+    "ballistic": false,
+    "homingDegPerSecond": 150,
+    "dispersionDeg": 0.5,
+    "splashRadius": 3.5,
+    "gasPerShot": 0,
+    "class": "vehicle-secondary",
+    "canHitAir": true,
+    "traverseDegPerSecond": 200,
+    "acquireSeconds": 0.4,
+    "minRange": 0,
+    "aiTargetClasses": [
+      "air"
+    ],
+    "notes": "Designer 1 Dec: the Flak tank's grade II ground-to-air missiles (fires on its own at aircraft)."
+  },
+  {
     "id": "up-coax-mg",
     "name": "Coaxial machine gun (upgrade)",
     "damageType": "kinetic",

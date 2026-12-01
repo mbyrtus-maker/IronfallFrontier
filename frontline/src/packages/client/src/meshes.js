@@ -8687,6 +8687,13 @@ function upFlak(U, g) {
     U.plate([-3, 2.2, 0], [1, 0, 0], 1.2, 0.56, { name: "cabrear", cover: 0.08 });
     U.patch([1.7, 1.7, 0.25], [0, -1, 0], 0.5, 0.4, -0.25, { from: 0 });
     U.patch([-2.6, 1.3, -3], [0, 0, 1], 0.6, 0.3, 0.1);
+    if (g < 2)
+        return;
+    // designer 1 Dec: grade II adds ground-to-air missiles: a SAM box each side of the rear deck, raised steep
+    const sam = [];
+    U.mir((m) => { const r = U.launcher(-2.3, m * 1.05, { pitch: 0.7 }); if (r) sam.push(r); });
+    if (sam.length)
+        U.arm("SAM launcher", 2, sam[0].part, sam.map((r) => r.tip));
     if (g < 3)
         return;
     U.mast(-3.1, 1.15, 1.7);

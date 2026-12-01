@@ -2079,6 +2079,17 @@
         ],
         "flak": [
           {
+            "grade": 2,
+            "weapon": "up-sam",
+            "name": "SAM launcher",
+            "blurb": "ground-to-air missiles: long-range hits on aircraft",
+            "muzzle": [
+              -1.927,
+              2.649,
+              1.05
+            ]
+          },
+          {
             "grade": 3,
             "weapon": "up-at-rockets",
             "name": "AT rocket pod",
