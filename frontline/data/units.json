@@ -266,7 +266,7 @@
       "accel": 8,
       "drag": 0.9,
       "turn": 0.65,
-      "jump": 0
+      "jump": 2.5
     },
     "signature": 2.0,
     "sensorRange": 200,

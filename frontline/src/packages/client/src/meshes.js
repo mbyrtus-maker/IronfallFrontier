@@ -4910,7 +4910,7 @@ const bwCheek = (x, v, s) => [x, 2.6 + 0.48 * v, s * (2.5 - 0.5 * v)];
 const bwQ = (f, x0, x1, v0, v1, s, y) => [[f(x0, v0, s), f(x1, v0, s), f(x1, v1, s), f(x0, v1, s)], [(x0 + x1) / 2, y, 0]];
 /**
  * Frontline: the Bulwark, a super-heavy tank a class above the Bastion. A low, wide slab hull riding on four separate
- * track units (front and rear on each side, a gap between them) under angled skirt plates, a stepped glacis, a raised
+ * hover pods (front and rear on each side, a gap between them; repulsor emitters underneath) under angled skirt plates, a stepped glacis, a raised
  * engine deck with louvres and four exhaust stacks, and a large flat angular turret set back on the hull with two long
  * heavy cannons side by side (part 2: they recoil), a gunner's autocannon cupola on the roof and a sensor mast on the
  * bustle. The driver's cupola stands on the turret pivot (COCKPITS.bulwark).
@@ -4931,19 +4931,29 @@ function bulwark() {
     b.hull([[3.3, 2.0], [4.5, 1.62], [4.62, 1.72], [3.5, 2.2], [3.3, 2.2]], 2.4, 2.2);
     b.hull([[4.55, 1.6], [5.45, 1.28], [5.52, 1.38], [4.7, 1.74]], 1.9, 1.8);
     b.mirrored((s) => {
-        // track units: the dark track run, an angled skirt slab outside it, road wheels and a sprocket under the skirt
+        // hover pods (designer 1 Dec: a hover tank): a heavy steel sponson, an angled skirt slab outside it, three
+        // repulsor emitters underneath; the rear pods carry a thrust vent
         for (const f of [1, -1]) {
-            const X = (x) => f * x, prof = [[0.9, 0], [5.0, 0], [5.85, 0.75], [5.6, 1.4], [0.8, 1.4], [0.5, 0.7]].map(([x, y]) => [X(x), y]);
-            b.set(RUBBER, 0);
+            const X = (x) => f * x, prof = [[0.9, 0.24], [5.0, 0.24], [5.85, 0.8], [5.6, 1.4], [0.8, 1.4], [0.5, 0.78]].map(([x, y]) => [X(x), y]);
+            b.set(STEEL, 0);
             b.hull(f > 0 ? prof : prof.slice().reverse(), 0.72, 0.72, s * 3.0);
             b.set(P2);
             const sk = [[0.75, 0.62], [4.9, 0.62], [5.55, 1.05], [5.3, 1.66], [0.75, 1.66]].map(([x, y]) => [X(x), y]);
             b.hull(f > 0 ? sk : sk.slice().reverse(), 0.09, 0.07, s * 3.76);
-            b.set(GUN, 0);
-            for (let i = 0; i < 5; i++)
-                b.disc(X(1.25 + i * 0.85), 0.33, s * 3.725, 0.27, 6, "z", s);
-            b.set(STEEL, 0);
-            b.disc(X(5.3), 0.78, s * 3.725, 0.3, 6, "z", s);
+            for (const x of [1.5, 2.95, 4.4]) {
+                b.set(DARK, 0);
+                b.cyl(X(x), 0.13, s * 3.0, 0.5, 0.44, 0.12, 8, "y", false, Math.PI / 8);
+                b.set(SK_ENG, 4);
+                b.disc(X(x), 0.15, s * 3.0, 0.45, 8, "y", -1, Math.PI / 8);
+                b.set(SK_CORE, 4);
+                b.disc(X(x), 0.14, s * 3.0, 0.2, 6, "y", -1);
+            }
+            if (f < 0) {
+                b.set(DARK, 0);
+                b.cyl(-6.02, 0.82, s * 3.0, 0.24, 0.3, 0.32, 6, "x", false);
+                b.set(SK_ENG, 4);
+                b.disc(-5.98, 0.82, s * 3.0, 0.22, 6, "x", -1);
+            }
             // fender over the unit's outer end
             b.set(P3);
             const fd = [[4.6, 1.4], [5.7, 1.4], [6.0, 1.1], [6.02, 1.18], [5.75, 1.5], [4.6, 1.5]].map(([x, y]) => [X(x), y]);
@@ -5017,21 +5027,16 @@ function bulwark() {
     b.quad([-3.035, 4.22, -1.38], [-3.035, 4.22, -1.02], [-3.035, 4.38, -1.02], [-3.035, 4.38, -1.38], [-3.2, 4.3, -1.2]);
     b.part = 0;
     G2(() => g2Bulwark(b));
-    return b.build([BW.px, BW.py, 0], 0, 0, 0.7);
+    return b.build([BW.px, BW.py, 0], 1.0, 0.08, 0.7);
 }
-/** The Bulwark's near detail: track cleats, bolts, seams, grilles, hatches, stowage, lamps, antennae. */
+/** The Bulwark's near detail: pod ribs, bolts, seams, grilles, hatches, stowage, lamps, antennae. */
 function g2Bulwark(b) {
     b.part = 0;
     b.mirrored((s) => {
         for (const f of [1, -1]) {
-            // track cleats on the end slope and along the top run, skirt seams and bolts, a hazard edge on the fender
-            b.set(GBLK, 0);
-            for (let i = 0; i < 3; i++) {
-                const t = 0.15 + i * 0.3, x = 5.0 + 0.85 * t, y = 0.75 * t;
-                b.box(f * (x + 0.03), y - 0.03, s * 3.0, 0.05, 0.05, 0.74);
-            }
-            for (let i = 0; i < 3; i++)
-                b.box(f * (1.3 + i * 0.9), 0.0, s * 3.0, 0.1, 0.03, 0.74);
+            // pod: an armour rib across the end slope, skirt seams and bolts, a hazard edge on the fender
+            b.set(DARK, 0);
+            b.box(f * 5.45, 0.52, s * 3.0, 0.06, 0.06, 0.74);
             b.set(PANEL);
             const zk = s * 3.85;
             for (const x of [2.1, 3.5])
