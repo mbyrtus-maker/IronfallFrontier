@@ -72,6 +72,8 @@ exports.CALL_CODES = {
     "strider-drop": ["D", "D", "D", "L"],
     "lancer-drop": ["D", "D", "D", "R"],
     "carrier-drop": ["D", "D", "L", "D"],
+    "skimmer-drop": ["D", "D", "L", "U"], // designer 1 Dec
+    "kestrel-drop": ["D", "D", "U", "U", "R"], // designer 1 Dec
 };
 const codeText = (c) => c.map((d) => exports.DIR_ARROW[d]).join(" ");
 exports.codeText = codeText;

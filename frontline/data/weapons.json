@@ -1450,5 +1450,55 @@
     "canHitAir": false,
     "traverseDegPerSecond": 25,
     "notes": "Designer 30 Nov: the Strider's massive direct-fire tank cannon (the big turret barrel); a heavier Bastion main cannon."
+  },
+  {
+    "id": "skimmer-guns",
+    "name": "Skimmer twin guns",
+    "damageType": "kinetic",
+    "damage": 8,
+    "shotsPerSecond": 10,
+    "range": 170,
+    "projectileSpeed": 750,
+    "ballistic": false,
+    "dispersionDeg": 0.45,
+    "gasPerShot": 0,
+    "class": "vehicle-main",
+    "canHitAir": true
+  },
+  {
+    "id": "kestrel-aa-missiles",
+    "name": "Kestrel air-to-air missiles",
+    "damageType": "flak",
+    "damage": 260,
+    "shotsPerSecond": 0.7,
+    "range": 650,
+    "projectileSpeed": 220,
+    "ballistic": false,
+    "homingDegPerSecond": 200,
+    "dispersionDeg": 0.5,
+    "splashRadius": 4,
+    "gasPerShot": 0,
+    "ammo": 8,
+    "class": "vehicle-main",
+    "canHitAir": true,
+    "aiTargetClasses": [
+      "air"
+    ],
+    "notes": "Designer 1 Dec: locks only aircraft."
+  },
+  {
+    "id": "kestrel-cannon",
+    "name": "Kestrel nose cannon",
+    "damageType": "kinetic",
+    "damage": 16,
+    "shotsPerSecond": 9,
+    "range": 320,
+    "projectileSpeed": 800,
+    "ballistic": false,
+    "dispersionDeg": 0.3,
+    "gasPerShot": 0,
+    "ammo": 300,
+    "class": "vehicle-secondary",
+    "canHitAir": true
   }
 ]

@@ -25,7 +25,7 @@ exports.WEAPON_FAMILY = {
     "sentry-cannon": "tank-cannon", "gun-tower-cannon": "tank-cannon", "fb-turret-cannon": "tank-cannon", // designer 21 Nov: turret cannons
     "pilot-carbine": "carbine", "pilot-long-rifle": "rifle", "pilot-demo-charge": "none", "sapper-demo-charge": "none", "mine-layer": "none",
     "trooper-rifle": "kinetic-small", "marksman-rifle": "kinetic-small", "hammer-machine-gun": "kinetic-small", "carrier-roof-gun": "kinetic-small",
-    "mule-door-gun": "kinetic-small", "strider-chin-guns": "kinetic-small", "dart-gun": "kinetic-small",
+    "mule-door-gun": "kinetic-small", "strider-chin-guns": "kinetic-small", "dart-gun": "kinetic-small", "skimmer-guns": "kinetic-small", "kestrel-cannon": "autocannon", "kestrel-aa-missiles": "missile", // designer 1 Dec
     "scatter-gun": "shotgun", shotgun: "shotgun", // Frontline: the pilot's shotgun
     "anti-materiel-rifle": "kinetic-heavy", "rail-lance": "kinetic-heavy", "bastion-main-cannon": "tank-cannon", "carrier-hull-gun": "kinetic-medium",
     "lancer-laser-cannon": "laser-cannon", "mech-arc-lance": "laser-cannon", "lancer-rapid-laser": "laser-rapid", "bastion-turret-autocannon": "autocannon", "wasp-nose-cannon": "autocannon",

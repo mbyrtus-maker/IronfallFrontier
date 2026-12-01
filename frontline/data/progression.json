@@ -224,7 +224,9 @@
         "flak-drop": 1,
         "strider-drop": 2,
         "lancer-drop": 2,
-        "carrier-drop": 3
+        "carrier-drop": 3,
+        "skimmer-drop": 1,
+        "kestrel-drop": 2
       },
       "flRoleKits": {
         "breacher": 1,
@@ -365,22 +367,22 @@
           "items": [
             {
               "name": "Arc rifle",
-              "what": "Slot 1 · chains an arc between enemies",
+              "what": "Slot 1 \u00b7 chains an arc between enemies",
               "cost": 2
             },
             {
               "name": "Burst battle rifle",
-              "what": "Slot 1 · three-round bursts",
+              "what": "Slot 1 \u00b7 three-round bursts",
               "cost": 1
             },
             {
               "name": "Lock-on sidearm",
-              "what": "Slot 2 · auto-tracks in a short cone",
+              "what": "Slot 2 \u00b7 auto-tracks in a short cone",
               "cost": 2
             },
             {
               "name": "Satchel charges",
-              "what": "Grenade · thrown, set off by hand",
+              "what": "Grenade \u00b7 thrown, set off by hand",
               "cost": 1
             }
           ]

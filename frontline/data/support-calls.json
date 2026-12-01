@@ -507,6 +507,30 @@
         "deliversUnit": "carrier"
       },
       "_note": "Designer 22 Nov: a Frontline vehicle drop (player only: the AI pilots never call vehicle drops)"
+    },
+    {
+      "id": "skimmer-drop",
+      "name": "Skimmer drop",
+      "category": "supply",
+      "requires": [],
+      "delaySeconds": 8,
+      "cooldownSeconds": 120,
+      "params": {
+        "deliversUnit": "skimmer"
+      },
+      "_note": "Designer 1 Dec: a Frontline vehicle drop"
+    },
+    {
+      "id": "kestrel-drop",
+      "name": "Kestrel drop",
+      "category": "supply",
+      "requires": [],
+      "delaySeconds": 8,
+      "cooldownSeconds": 300,
+      "params": {
+        "deliversUnit": "kestrel"
+      },
+      "_note": "Designer 1 Dec: a Frontline vehicle drop"
     }
   ],
   "sim": {

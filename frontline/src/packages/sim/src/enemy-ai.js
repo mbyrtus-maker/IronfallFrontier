@@ -1886,6 +1886,24 @@ class EnemyAi {
                     sim.queueOrder(next, [sim.eid[s]], { type: "move", x: sim.x[h], z: sim.z[h] }, team);
                 continue;
             }
+            // (a lane sweep does not stop it: it breaks off for an aircraft it sees)
+            if (this.interceptor(sim, s) && (sim.ordType[s] === ORD_NONE || sim.ordType[s] === ORD_ATTACK_MOVE) && !sim.ord.ext.has(sim.eid[s]) && !(sim.s15 !== null && sim.s15.rearming.has(sim.eid[s]))) {
+                // designer 1 Dec: the Kestrel is an air-superiority fighter: it hunts enemy aircraft in the air first, anywhere
+                let ab = -1, abk = Infinity;
+                for (let o = 0; o < sim.hi; o++) {
+                    if (!sim.alive[o] || sim.hp[o] <= 0 || sim.team[o] === team || !M.inMatch(sim.team[o]) || !d.tAir[sim.etype[o]] || sim.airS[o] === 0 || !sim.detected(o, team))
+                        continue;
+                    const dd = dist2(sim, s, sim.x[o], sim.z[o]);
+                    if (dd < abk) {
+                        abk = dd;
+                        ab = o;
+                    }
+                }
+                if (ab >= 0) {
+                    sim.queueOrder(next, [sim.eid[s]], { type: "attack", targetId: sim.eid[ab] }, team);
+                    continue;
+                }
+            }
             if (sim.ordType[s] !== ORD_NONE || sim.ord.ext.has(sim.eid[s]))
                 continue;
             if (sim.s15 !== null && sim.s15.rearming.has(sim.eid[s]))
@@ -1932,6 +1950,11 @@ class EnemyAi {
                 sim.queueOrder(next, [sim.eid[s]], { type: "attack", targetId: sim.eid[best] }, team);
             }
         }
+    }
+    /** Designer 1 Dec: an air-superiority type (constants frontline.interceptors) that hunts aircraft first. */
+    interceptor(sim, s) {
+        const L = sim.d.raw.constants.frontline?.interceptors;
+        return !!L && L.includes(sim.d.typeIds[sim.etype[s]]);
     }
     /** w3b: the Forward Base Vehicle type to queue first, or -1 (enough deployed, deploying or alive / queued). */
     wantForwardBaseVehicle(sim, team) {

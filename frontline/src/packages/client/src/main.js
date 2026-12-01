@@ -954,6 +954,7 @@ function onWorkerMsg(ev) {
             flBotsNow = m.fl?.bots ?? [];
             flEconSeen(m.fl?.econ ?? null);
             flObjSeen(m.fl?.obj ?? null);
+            flApcNow = m.fl?.apc ?? null;
             flSquadNotice();
             flDownedEnts = new Set(flBotsNow.filter((q) => q[5] === "downed" && q[7]).map((q) => q[7])); // + downed human squadmates (flDownedFrame)
             onSnap(m);
@@ -968,6 +969,12 @@ function onWorkerMsg(ev) {
             break;
         case "log":
             console.log(m.text);
+            break;
+        case "flDeployRes":
+            if (m.reason)
+                notify(m.reason === "empty" ? "NO SQUAD ABOARD · one boards by your Core or Barracks, or in a while" : `DEPLOY · ${m.reason}`, "warn");
+            else
+                notify("SQUAD DEPLOYING · they push on down the lane", "good");
             break;
         case "flCloakRes":
             if (m.reason) {
@@ -2435,7 +2442,7 @@ function flEconSeen(e) {
         flRenderPicker(); // the armory's buttons follow the credits
     }
 }
-const FL_GRADE_VEHICLES = ["bastion", "lancer", "dart", "hammer", "salvo", "flak", "strider", "mech", "wasp", "gunship", "carrier", "mule"];
+const FL_GRADE_VEHICLES = ["bastion", "lancer", "dart", "skimmer", "hammer", "salvo", "flak", "strider", "mech", "wasp", "kestrel", "gunship", "carrier", "mule"];
 const ROMAN = ["", "I", "II", "III", "IV", "V"];
 function flArmoryHtml() {
     const G = FL?.grades, e = flEconNow;
@@ -3513,6 +3520,10 @@ const crouchHeld = () => keys.has("KeyC") || (scoped && kit === 1 && onFoot() &&
 function fpKey(code) {
     if (isFrontline() && tauntKey(code))
         return; // designer 29 Nov: taunts
+    if (isFrontline() && code === "KeyU" && flApcNow) { // designer 1 Dec: the Carrier unloads its squad
+        send({ t: "flDeploy" });
+        return;
+    }
     if (isFrontline() && code === CLOAK_KEY) { // designer 29 Nov: a cloaking field (the team's objective charges)
         send({ t: "flCloak" });
         return;
@@ -4871,7 +4882,7 @@ function prodBuildings() {
 /** Designer 17 Nov: the unit's role, shown next to its name in the production menus (not on screen). */
 const UNIT_ROLE = {
     dart: "scout", lancer: "light tank", bastion: "heavy tank", hammer: "artillery tank", salvo: "rocket tank", flak: "anti-air tank",
-    carrier: "troop carrier", strider: "siege walker", wasp: "gunship", mule: "transport aircraft",
+    carrier: "troop carrier (APC)", strider: "siege walker", wasp: "gunship", mule: "transport aircraft", skimmer: "hover bike", kestrel: "air-superiority fighter",
     harvester: "ore harvester", hauler: "supply hauler", constructor: "builder", "forward-base-vehicle": "mobile base",
     "trooper-squad": "infantry", "sapper-team": "demolition infantry",
 };
@@ -9830,7 +9841,7 @@ function updateHud(now, frameDt) {
     if (p) {
         const vt = veh ? veh.type : -1;
         $("stName").textContent = isDead ? "PILOT DOWN" : gunSeated() ? `PILOT · ${mannedName(me ? renderedById.get(me.entity) : null).toUpperCase()} GUNNER` : sheltered() ? `PILOT · IN THE ${shelterName.toUpperCase()}` : foot ? "PILOT · ON FOOT" : veh ? `${typeName[vt]} · ${seatLabel(vt, p.seat)}` : "PILOT";
-        $("stState").textContent = isDead ? (p.respawnTicks > 0 ? `${pods.some((q) => q.pilot === pilotId && !q.landed) ? "PILOT INBOUND · drop pod lands" : "respawn"} in ${Math.ceil(p.respawnTicks * dt)} s` : "waiting for a Barracks or Command Core") : gunSeated() ? (me && kindOfType[renderedById.get(me.entity)?.type ?? -1] === "droppod" ? s2_pod_ts_1.POD_STATUS : "inside the gun · mouse aims, LMB fires · F / E leave") : sheltered() ? `inside the ${shelterName} · cannot be hit` : mode === "cmd" ? (foot ? "holding position · returning fire" : "seat on autopilot · holding, returning fire") : foot ? (p.airborne === 2 ? "EJECTED · descending" : p.airborne === 1 ? "airborne" : crouchHeld() ? "crouched" : "on the ground") : veh && veh.driverless && p.seat === cd.tDriverSeat[vt] ? "sliding into the driver seat…" : seatRoleNow() === data_ts_2.SEAT_PASSENGER ? "passenger · your personal weapon where the seat mounts it" : "direct control";
+        $("stState").textContent = isDead ? (p.respawnTicks > 0 ? `${pods.some((q) => q.pilot === pilotId && !q.landed) ? "PILOT INBOUND · drop pod lands" : "respawn"} in ${Math.ceil(p.respawnTicks * dt)} s` : "waiting for a Barracks or Command Core") : gunSeated() ? (me && kindOfType[renderedById.get(me.entity)?.type ?? -1] === "droppod" ? s2_pod_ts_1.POD_STATUS : "inside the gun · mouse aims, LMB fires · F / E leave") : sheltered() ? `inside the ${shelterName} · cannot be hit` : mode === "cmd" ? (foot ? "holding position · returning fire" : "seat on autopilot · holding, returning fire") : foot ? (p.airborne === 2 ? "EJECTED · descending" : p.airborne === 1 ? "airborne" : crouchHeld() ? "crouched" : "on the ground") : veh && veh.driverless && p.seat === cd.tDriverSeat[vt] ? "sliding into the driver seat…" : seatRoleNow() === data_ts_2.SEAT_PASSENGER ? "passenger · your personal weapon where the seat mounts it" : flApcNow ? (flApcNow.aboard ? `direct control · SQUAD ABOARD · U deploys them here` : `direct control · next squad ${flApcNow.next} s (at once by your Core or Barracks)`) : "direct control";
         document.body.classList.toggle("inVehicle", !!veh);
         if (veh)
             lastRideType = vt;
@@ -11282,7 +11293,7 @@ function deathFx(d, v) {
         if (hulks.length > HULK_MAX)
             hulks.shift();
     }
-    const size = cd.tStructure[t] ? 9 : k === "infantry" ? 1.4 : k === "siege" ? 7 : k === "bike" || k === "scout" ? 2.5 : 4;
+    const size = cd.tStructure[t] ? 9 : k === "infantry" ? 1.4 : k === "siege" ? 7 : k === "bike" || k === "scout" || k === "skimmer" ? 2.5 : 4;
     const x = d.x, z = d.z, last = renderedById.get(d.id);
     const y = cd.tAir[t] ? (last ? last.y : (0, terrain_gen_ts_1.sampleHeight)(hm, x, z) + cd.constants.airAltitude) + cd.tRadius[t] : (0, terrain_gen_ts_1.sampleHeight)(hm, x, z);
     fx.explosion(x, y, z, size, teamIndex(d.team));
@@ -12302,6 +12313,7 @@ const objStats = { drawn: 0, beams: 0, shells: 0, fields: 0, faint: 0 };
 const mortarAim = new Map();
 const CLOAK_KEY = "KeyY";
 const flPadBoost = new Set();
+let flApcNow = null; // designer 1 Dec: the Carrier APC's squad (HUD state)
 function flObjSeen(o) {
     flObjNow = o;
     flPadBoost.clear();

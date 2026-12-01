@@ -1085,5 +1085,107 @@
       "jump": 0,
       "air": true
     }
+  },
+  {
+    "id": "skimmer",
+    "name": "Skimmer",
+    "category": "combat",
+    "armourClass": "bike",
+    "tier": 1,
+    "cp": 1,
+    "cost": {
+      "ore": 90,
+      "gas": 15
+    },
+    "hp": 500,
+    "shield": 450,
+    "speed": 44,
+    "boost": {
+      "speed": 75,
+      "seconds": 2.5,
+      "rechargeSeconds": 7,
+      "minStartFraction": 0.25
+    },
+    "turnRate": 3.4,
+    "handling": {
+      "accel": 60,
+      "drag": 1.5,
+      "turn": 3.6,
+      "jump": 10
+    },
+    "signature": 0.3,
+    "sensorRange": 220,
+    "seats": [
+      {
+        "role": "driver",
+        "count": 1,
+        "weapon": "skimmer-guns",
+        "muzzles": [
+          [
+            2.3,
+            1.0,
+            0
+          ]
+        ]
+      }
+    ],
+    "weapons": [],
+    "squadSize": 1,
+    "producedAt": [
+      "foundry"
+    ],
+    "mainWeapon": "skimmer-guns",
+    "captureRateMultiplier": 1.5,
+    "notes": "Designer 1 Dec: a covered-canopy hover bike: the fastest thing on the ground, fragile; twin light guns; Shift boosts to 75 m/s.",
+    "moveClass": "bike"
+  },
+  {
+    "id": "kestrel",
+    "name": "Kestrel",
+    "category": "combat",
+    "armourClass": "air",
+    "tier": 2,
+    "cp": 3,
+    "cost": {
+      "ore": 200,
+      "gas": 90
+    },
+    "hp": 900,
+    "shield": 800,
+    "speed": 80,
+    "turnRate": 2.0,
+    "signature": 1.0,
+    "sensorRange": 520,
+    "seats": [
+      {
+        "role": "driver",
+        "count": 1,
+        "weapon": "kestrel-aa-missiles",
+        "muzzles": [
+          [
+            -1.3,
+            7.8,
+            0
+          ]
+        ],
+        "extraWeapons": [
+          "kestrel-cannon"
+        ],
+        "extraMuzzles": [
+          [
+            4.7,
+            7.78,
+            0
+          ]
+        ]
+      }
+    ],
+    "weapons": [],
+    "squadSize": 1,
+    "producedAt": [
+      "air-pad"
+    ],
+    "mainWeapon": "kestrel-aa-missiles",
+    "notes": "Designer 1 Dec: air superiority and recon: fast, fragile, long sight; air-to-air missiles + nose cannon."
   }
 ]

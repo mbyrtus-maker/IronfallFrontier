@@ -1,4 +1,5 @@
 "use strict";
+const flapc_ts_1 = require("../../sim/src/flapc.js");
 const flobj_ts_1 = require("../../sim/src/flobj.js");
 Object.defineProperty(exports, "__esModule", { value: true });
 // Sim worker (host side). Runs the authoritative sim at the data's tick rate with a fixed-step accumulator,
@@ -250,6 +251,10 @@ function guestMsg(slot, m) {
             break;
         case "flTaunt": // designer 29 Nov: a guest's taunt, to every player
             flTalkAll(s, g.pilotId, m.to, m.text);
+            break;
+        case "flDeploy": // designer 1 Dec: a Carrier unloads its squad
+            if (s.fkit)
+                ctx.postMessage({ t: "gout", slot: g.slot, m: { t: "flDeployRes", reason: (0, flapc_ts_1.apcDeploy)(s.fkit, s, g.pilotId) } });
             break;
         case "flCloak": // designer 29 Nov: a cloaking field (the team's objective charges)
             if (s.fkit) {
@@ -1036,6 +1041,10 @@ ctx.onmessage = (ev) => {
                 if (sim)
                     flTalkAll(sim, scen.pilotId, m.to, m.text);
                 break;
+            case "flDeploy":
+                if (sim && sim.fkit)
+                    ctx.postMessage({ t: "flDeployRes", reason: (0, flapc_ts_1.apcDeploy)(sim.fkit, sim, scen.pilotId) });
+                break;
             case "flCloak":
                 if (sim && sim.fkit)
                     ctx.postMessage({ t: "flCloakRes", reason: (0, flobj_ts_1.useCloak)(sim.fkit, sim, scen.pilotId) });
@@ -1055,6 +1064,13 @@ ctx.onmessage = (ev) => {
                     if (p.state === 0)
                         sim.exit(scen.pilotId, p.team);
                     const t = sim.d.typeIds.indexOf(String(m.type)), id = t >= 0 ? sim.spawnUnit(String(m.type), p.team, e.x + sim.d.tRadius[t] + 1.5, e.z, { crew: "none" }) : 0;
+                    if (id && sim.d.tAir[t]) { // an aircraft set down beside the pilot (it spawns at flight height)
+                        const vs = sim.idToSlot.get(id), ps = sim.idToSlot.get(p.entity);
+                        if (vs !== undefined && ps !== undefined) {
+                            sim.airS[vs] = 0;
+                            sim.y[vs] = sim.y[ps];
+                        }
+                    }
                     if (id && m.titan && sim.fkit)
                         sim.fkit.titans.push(id);
                     const r = id ? sim.enter(scen.pilotId, id, sim.d.tDriverSeat[t], p.team) : null;
@@ -1206,8 +1222,8 @@ function flTalkAll(s, from, to, text) {
 function flSide(s, pilotId, slot = 0) {
     const me = s.pilots.get(pilotId), F = s.fkit, pl = me ? me.player : slot, tm = me ? me.team : (F.pteam.get(pl) ?? 0);
     const econ = F.R.grades ? { cr: F.creditsOf(pl), g: F.loadoutGrade(pl), vg: [...F.vgrade].filter(([k]) => Math.floor(k / 1000) === tm).map(([k, v]) => [k % 1000, v]), vgAll: [...F.vgrade], behind: F.behind[tm], streak: F.streak.get(pl) ?? 0, bounty: F.bountyOf(pl) } : null;
-    const obj = (0, flobj_ts_1.objHud)(s.fkit, s);
-    return { econ, obj, drops: s.fkit.drops.map((q) => [q.pid, q.sx, q.sz, q.x, q.z, q.launch, q.land]), pods: s.fkit.pods.map((q) => [q.x, q.z, q.team, q.left]), locks: flLocks(s, pilotId), pings: s.fkit.pingsOf(s, 0).map((q) => [Math.round(q.x), Math.round(q.z), q.kind, q.who, Math.ceil((q.until - s.tick) / s.d.constants.tickRate)]), wave: flWave(s), bots: s.fkit.bots ? s.fkit.bots.status(s).map((q) => [q.id, q.name, q.team, q.role, q.lane, q.state, q.mode, q.eid, q.hp, q.deaths, q.down, q.rev, q.trait]) : [] };
+    const obj = (0, flobj_ts_1.objHud)(s.fkit, s), pp = s.pilot(pilotId), apc = pp && pp.state === 0 && pp.vehicle ? (0, flapc_ts_1.apcHud)(s.fkit, s, pp.vehicle) : null;
+    return { econ, obj, apc, drops: s.fkit.drops.map((q) => [q.pid, q.sx, q.sz, q.x, q.z, q.launch, q.land]), pods: s.fkit.pods.map((q) => [q.x, q.z, q.team, q.left]), locks: flLocks(s, pilotId), pings: s.fkit.pingsOf(s, 0).map((q) => [Math.round(q.x), Math.round(q.z), q.kind, q.who, Math.ceil((q.until - s.tick) / s.d.constants.tickRate)]), wave: flWave(s), bots: s.fkit.bots ? s.fkit.bots.status(s).map((q) => [q.id, q.name, q.team, q.role, q.lane, q.state, q.mode, q.eid, q.hp, q.deaths, q.down, q.rev, q.trait]) : [] };
 }
 /** Frontline: the missile locks of the vehicle the player's pilot sits in (entity ids). */
 function flLocks(s, pilotId = scen.pilotId) {
