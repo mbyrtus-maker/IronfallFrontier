@@ -164,12 +164,43 @@ function hurt(sim, team, x, z, r, dmg) {
 }
 function laserStep(F, sim, L, o, i, tr) {
     const t = sim.tick;
-    if (o.warn && t >= o.warn.at) {
-        hurt(sim, o.owner >= 0 ? o.owner : o.warn.team, o.warn.x, o.warn.z, L.radiusMetres, L.damage);
-        ev(sim, i, o.warn.team, 0, exports.OE_LASER_FIRE, o.warn.x, o.warn.z);
+    if (o.warn && t >= o.warn.at) { // designer 30 Nov: a beam that burns for beamSeconds, crawling toward the nearest enemy
+        o.beam = { x: o.warn.x, z: o.warn.z, team: o.warn.team, until: t + Math.round(L.beamSeconds * tr) };
+        ev(sim, i, o.warn.team, Math.round(L.beamSeconds * 10), exports.OE_LASER_FIRE, o.warn.x, o.warn.z);
         o.warn = null;
     }
-    if (o.owner < 0 || o.warn) {
+    if (o.beam) {
+        const b = o.beam;
+        if (t >= b.until)
+            o.beam = null;
+        else {
+            // track: toward the nearest enemy ground target within trackMetres of the beam
+            let best = -1, bd = L.trackMetres * L.trackMetres;
+            for (let s = 0; s < sim.hi; s++) {
+                if (!sim.alive[s] || sim.team[s] === b.team || sim.team[s] > 1 || sim.hp[s] <= 0)
+                    continue;
+                const ty = sim.etype[s];
+                if (sim.d.tAir[ty] && sim.airborne[s] !== 0)
+                    continue;
+                const dd = (sim.x[s] - b.x) ** 2 + (sim.z[s] - b.z) ** 2;
+                if (dd < bd) {
+                    bd = dd;
+                    best = s;
+                }
+            }
+            if (best >= 0) {
+                const dx = sim.x[best] - b.x, dz = sim.z[best] - b.z, d = Math.hypot(dx, dz), step = L.trackSpeed / tr;
+                if (d > 0.01) {
+                    const k = Math.min(1, step / d);
+                    b.x += dx * k;
+                    b.z += dz * k;
+                }
+            }
+            if (t % 4 === 0) // annihilating: dps in pulses of 4 ticks, enemies only
+                hurt(sim, b.team, b.x, b.z, L.radiusMetres, L.dps * 4 / tr);
+        }
+    }
+    if (o.owner < 0 || o.warn || o.beam) {
         if (o.owner < 0)
             o.next = Math.max(o.next, t + 10 * tr); // a fresh owner waits a little before the first shot
         return;
@@ -332,6 +363,7 @@ function objHud(F, sim) {
         cloak: F.cloakCharges.slice(),
         fields: F.cloaks.map((c) => [Math.round(c.x), Math.round(c.z), c.r, c.team, Math.max(0, Math.ceil((c.until - sim.tick) / tr))]),
         titans: F.titans.slice(),
+        beams: F.objs.filter((o) => o.beam).map((o) => [Math.round(o.beam.x * 10) / 10, Math.round(o.beam.z * 10) / 10, o.beam.team, Math.max(0, (o.beam.until - sim.tick) / tr)]),
         boosted: [...F.boosted].filter(([, u]) => u > sim.tick).map(([k]) => k),
     };
 }

@@ -23,6 +23,8 @@ const pal = sim.spawnUnit("bastion", 0, lo.x + 600, lo.z - 300, { crew: "none" }
 for (let k = 0; k < 5 * tr; k++) { sim.step(); }
 // make sure it is seen (the laser needs detection): it is near our pilots? force: if not fired, report
 const fired = seen[OB.OE_LASER_FIRE] ?? 0;
+run(7);
+check("the beam burns for its 6 s, then it is gone", !lo.beam);
 check("the orbital laser warns then burns an enemy vehicle in range", fired > 0 && (!sim.alive[fs] || sim.hp[fs] + sim.shield[fs] < hp0), { fired, warn: seen[OB.OE_LASER_WARN], hp0, now: sim.alive[fs] ? sim.hp[fs] + sim.shield[fs] : "dead" });
 // mortar
 const M = F.objs.findIndex((o) => o.kind === "mortar"), mo = F.objs[M];

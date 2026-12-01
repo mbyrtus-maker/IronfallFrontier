@@ -12398,10 +12398,35 @@ function flObjMeshes(now) {
         }
         else if (f.k === "beam") {
             objStats.beams++;
-            const w = 3.2 * (1 - k * 0.7);
+            // designer 30 Nov: it crawls after the enemy: follow the sim's beam (HUD state, 10 Hz), smoothed
+            const live = (flObjNow?.beams ?? []).filter((q) => q[2] === f.team).sort((a, b) => Math.hypot(a[0] - f.x, a[1] - f.z) - Math.hypot(b[0] - f.x, b[1] - f.z))[0];
+            const dtb = Math.min(0.1, (now - (f.last ?? now)) / 1000);
+            f.last = now;
+            if (live) {
+                const a = Math.min(1, dtb * 6);
+                f.x += (live[0] - f.x) * a;
+                f.z += (live[1] - f.z) * a;
+                f.seen = now;
+                f.dur = Math.max(f.dur, now - f.t0 + live[3] * 1000 + 200); // (its life is the sim beam's)
+            }
+            else if (now - f.t0 > 800 && now - (f.seen ?? f.t0) > 500)
+                f.dur = Math.min(f.dur, now - f.t0 + 300); // the sim beam is out: fade
+            if (now - (f.boom ?? 0) > 160) { // the ground boiling under it
+                f.boom = now;
+                fx.explosion(f.x + (Math.random() - 0.5) * 6, gy, f.z + (Math.random() - 0.5) * 6, 2.6, 3);
+                if (now - (f.snd ?? 0) > 700) {
+                    f.snd = now;
+                    snd.callImpact([f.x, gy, f.z]);
+                }
+            }
+            const fade = k > 0.9 ? (1 - k) * 10 : Math.min(1, (now - f.t0) / 150), w = 3.4 * fade;
             for (let h = 0; h < 60; h++) {
-                fx.dot(f.x, gy + h * 6, f.z, w, [1, 0.55, 0.3], 0.9 * (1 - k));
-                fx.dot(f.x, gy + h * 6, f.z, w * 0.45, [1, 1, 0.92], 1 - k);
+                fx.dot(f.x, gy + h * 6, f.z, w, [1, 0.55, 0.3], 0.9 * fade);
+                fx.dot(f.x, gy + h * 6, f.z, w * 0.45, [1, 1, 0.92], fade);
+            }
+            for (let q = 0; q < 10; q++) { // the scorched ring where it touches down
+                const a = q / 10 * Math.PI * 2 + now / 200;
+                fx.dot(f.x + Math.cos(a) * 9, gy + 0.6, f.z + Math.sin(a) * 9, 0.8, [1, 0.45, 0.15], 0.7 * fade);
             }
             if (Math.random() < 0.5)
                 fx.dot(f.x + (Math.random() - 0.5) * 8, gy + Math.random() * 3, f.z + (Math.random() - 0.5) * 8, 2.4, [1, 0.6, 0.25], 0.8);
@@ -12449,9 +12474,11 @@ function onObjEffect(e) {
             break;
         }
         case 2: // laser fire
-            flObjFx.push({ k: "beam", x: e.v1, z: e.v2, t0: now, dur: 1100, team: e.team });
+            flObjFx.push({ k: "beam", x: e.v1, z: e.v2, t0: now, dur: Math.max(1000, e.c * 100), team: e.team });
             fx.explosion(e.v1, y, e.v2, 7, 3);
             snd.callImpact([e.v1, y, e.v2]);
+            if (!ours && bodyRender && Math.hypot(bodyRender.x - e.v1, bodyRender.z - e.v2) < 120)
+                notify("ORBITAL LASER · it is tracking you · RUN!", "bad");
             break;
         case 3: { // mortar fired
             if (ob) {

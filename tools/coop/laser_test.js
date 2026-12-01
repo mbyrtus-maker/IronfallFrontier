@@ -1,0 +1,26 @@
+// Designer 30 Nov: the orbital laser is a 6 s beam that crawls toward the nearest enemy, annihilating what it touches.
+const { load, makeRequire } = require("../srcmap.js");
+const { SRC, DATA } = load(require("path").join(__dirname, "../../frontline")); const req = makeRequire(SRC);
+const data = req("data/load.mjs").loadDataSync((n) => DATA[n]);
+const S = req("packages/sim/src/index.js");
+const sc = req("packages/sim/fixtures/scenarios/frontline.json"), map = req("packages/sim/fixtures/maps/frontline-3.json");
+const check = (k, ok, v) => console.log(`CHECK ${ok ? "PASS" : "FAIL"} ${k}${v !== undefined ? " " + JSON.stringify(v) : ""}`);
+const sim = S.createScenarioSim(data, sc, map, { seed: 7, difficulty: "normal", players: 1 });
+const tr = sim.d.constants.tickRate, F = sim.fkit, step = (n) => { for (let k = 0; k < n; k++) sim.step(); };
+step(1);
+const lo = F.objs.find((o) => o.kind === "laser");
+lo.owner = 0; lo.by = 0; lo.prog = lo.need; lo.next = 1e9;
+lo.beam = { x: lo.x + 100, z: lo.z, team: 0, until: sim.tick + 6 * tr };
+const foe = sim.spawnUnit("bastion", 1, lo.x + 160, lo.z + 20, { crew: "none" }), fs = sim.idToSlot.get(foe);
+const d0 = Math.hypot(sim.x[fs] - lo.beam.x, sim.z[fs] - lo.beam.z);
+step(2 * tr);
+const d1 = lo.beam ? Math.hypot(sim.x[fs] - lo.beam.x, sim.z[fs] - lo.beam.z) : -1;
+check("the beam crawls toward the nearest enemy", d1 >= 0 && d1 < d0 - 20, { d0: Math.round(d0), d1: Math.round(d1) });
+step(4 * tr + 2);
+check("a Bastion caught in it is annihilated", !sim.alive[fs] || sim.eid[fs] !== foe || sim.hp[fs] <= 0);
+check("the beam ends after 6 s", !lo.beam);
+const ally = sim.spawnUnit("bastion", 0, lo.x + 300, lo.z, { crew: "none" }), as = sim.idToSlot.get(ally), h0 = sim.hp[as] + sim.shield[as];
+lo.beam = { x: lo.x + 300, z: lo.z, team: 0, until: sim.tick + 2 * tr };
+step(2 * tr);
+check("it does not hurt its own side", sim.hp[as] + sim.shield[as] === h0);
+process.exit(0);

@@ -2137,10 +2137,14 @@
       "laser": {
         "intervalSeconds": 40,
         "rangeMetres": 900,
-        "damage": 1600,
-        "radiusMetres": 10,
+        "radiusMetres": 9,
         "warnSeconds": 2.5,
-        "seesMetres": 900
+        "seesMetres": 900,
+        "beamSeconds": 6,
+        "dps": 2200,
+        "trackSpeed": 15,
+        "trackMetres": 260,
+        "_doc": "Designer 30 Nov: a beam lands on the target after warnSeconds, burns for beamSeconds at dps (enemies within radiusMetres, ground only), crawling at trackSpeed toward the nearest enemy within trackMetres."
       },
       "mortar": {
         "intervalSeconds": 6,
