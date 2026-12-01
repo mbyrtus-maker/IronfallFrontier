@@ -457,7 +457,7 @@
   },
   {
     "id": "strider-siege-gun",
-    "name": "Strider main siege gun",
+    "name": "Strider artillery",
     "damageType": "explosive",
     "damage": 475,
     "salvo": 2,
@@ -470,7 +470,7 @@
     "splashRadius": 7,
     "minRange": 80,
     "canHitAir": false,
-    "traverseDegPerSecond": 25
+    "traverseDegPerSecond": 40
   },
   {
     "id": "strider-aa-turret",
@@ -1433,5 +1433,22 @@
     "acquireSeconds": 0.3,
     "minRange": 0,
     "notes": "Designer 29 Nov: a vehicle grade's added close-defence gun (fires on its own at anything near)."
+  },
+  {
+    "id": "strider-heavy-cannon",
+    "name": "Strider heavy cannon",
+    "damageType": "explosive",
+    "damage": 1100,
+    "shotsPerSecond": 0.3,
+    "range": 450,
+    "projectileSpeed": 600,
+    "ballistic": false,
+    "dispersionDeg": 0.2,
+    "gasPerShot": 0,
+    "class": "vehicle-main",
+    "splashRadius": 7,
+    "canHitAir": false,
+    "traverseDegPerSecond": 25,
+    "notes": "Designer 30 Nov: the Strider's massive direct-fire tank cannon (the big turret barrel); a heavier Bastion main cannon."
   }
 ]

@@ -648,11 +648,11 @@
       {
         "role": "driver",
         "count": 1,
-        "weapon": "strider-chin-guns",
+        "weapon": "strider-heavy-cannon",
         "muzzles": [
           [
-            10.35,
-            8.9,
+            12.622,
+            14.6975,
             0
           ]
         ],
@@ -664,6 +664,16 @@
             "exposedArcDegrees": 150,
             "exposedFromAboveDegrees": 60
           }
+        ],
+        "extraWeapons": [
+          "strider-chin-guns"
+        ],
+        "extraMuzzles": [
+          [
+            10.35,
+            8.9,
+            0
+          ]
         ]
       },
       {
@@ -672,8 +682,8 @@
         "weapon": "strider-siege-gun",
         "muzzles": [
           [
-            12.622,
-            14.6975,
+            0.471,
+            18.842,
             0
           ]
         ],
@@ -685,27 +695,6 @@
             "radiusMetres": 0.6,
             "exposedArcDegrees": 150,
             "exposedFromAboveDegrees": 60
-          }
-        ]
-      },
-      {
-        "role": "gunner",
-        "count": 1,
-        "weapon": "strider-aa-turret",
-        "muzzles": [
-          [
-            0.6,
-            16.0,
-            0
-          ]
-        ],
-        "hitZones": [
-          {
-            "forwardMetres": -1.5,
-            "upMetres": 6.5,
-            "radiusMetres": 0.5,
-            "exposedArcDegrees": 240,
-            "exposedFromAboveDegrees": 45
           }
         ]
       }

@@ -793,8 +793,134 @@ function yawBox(b, cx, cy, cz, a, hl, hy, hw, tip = 1, drop = 0) {
 const SG = { px: 0, py: 9.3, r: 2.3, h: 1.45, L: 8.6, R: 0.5 };
 /** W2: the chin guns under the head module (barrel tips, model space: from the ground). */
 const CHIN = [[10.35, 4.3, 0.55], [10.35, 4.3, -0.55]];
-/** W2: the AA mount on the turret roof (barrel tips). */
-const AA = [[0.6, 11.4, 0.25], [0.6, 11.4, -0.25]];
+/** Designer 30 Nov: the artillery battery on the turret roof, where the AA mount was (before the rise): the trunnion
+ *  (x, y), the elevation, the tubes' centre lines (+-z), a tube's length from the trunnion to its muzzle, the bore radius. */
+const ARTY = { tx: -1.2, ty: 12.25, el: (50 * Math.PI) / 180, z: 0.55, len: 2.6, r: 0.42 };
+/** The two artillery tube tips (MUZZLES, third entry of siege / titan / objtitan; before the rise, like SG and CHIN). */
+const ARTY_TIPS = [1, -1].map((s) => [ARTY.tx + Math.cos(ARTY.el) * ARTY.len, ARTY.ty + Math.sin(ARTY.el) * ARTY.len, s * ARTY.z]);
+/**
+ * Designer 30 Nov: the Strider's main gun as a heavy tank cannon (tankTurret's `gun`): a mantlet and a collar on the
+ * turret face (part 1), then the recoiling barrel (part 2): root sleeve, banded thermal sleeve, a thick bore evacuator,
+ * the tapering tube and a big double-baffle muzzle brake. Axis and tip as before (TT: the brake's front face).
+ */
+function striderCannon(b, x0, gy) {
+    const tip = SG.px + SG.r * 1.3 + SG.L * 1.12, r = SG.R * 1.05, rot = Math.PI / 10;
+    b.part = 1;
+    b.set(P1, 1, 1);
+    b.hull([[x0 - 0.15, gy - 0.72], [x0 + 0.7, gy - 0.6], [x0 + 1.0, gy - 0.3], [x0 + 1.0, gy + 0.3], [x0 + 0.7, gy + 0.55], [x0 - 0.15, gy + 0.6]], 1.0, 0.9); // mantlet
+    b.set(DARK, 0, 1);
+    b.cyl(x0 + 1.0, gy, 0, r * 1.52, r * 1.4, 0.3, 10, "x", true, rot); // collar
+    G2(() => {
+        gunMG(b, x0 + 1.75, gy + 0.18, 0.86, 1.4, 0.8, false); // coaxial MG through the mantlet
+    });
+    b.part = 2;
+    b.set(GUN, 0, 2);
+    b.cyl(x0 + 0.8, gy, 0, r * 1.3, r * 1.2, 1.0, 10, "x", true, rot); // root sleeve (slides into the collar on recoil)
+    b.set(STEEL, 0, 2);
+    b.cyl(x0 + 1.8, gy, 0, r * 1.2, r * 1.12, 8.0 - x0 - 1.8, 10, "x", false, rot); // thermal sleeve
+    G2(() => {
+        b.set(DARK, 0, 2);
+        for (const x of [4.7, 5.9, 7.1])
+            b.cyl(x, gy, 0, r * 1.26, r * 1.26, 0.14, 10, "x", false, rot); // sleeve bands
+    });
+    // bore evacuator: a fat sleeve with tapered ends and clamp bands
+    b.set(GUN, 0, 2);
+    b.cyl(8.0, gy, 0, r * 1.12, r * 1.86, 0.3, 10, "x", false, rot);
+    b.cyl(9.5, gy, 0, r * 1.86, r * 1.06, 0.3, 10, "x", false, rot);
+    b.set(P2, 1, 2);
+    b.cyl(8.3, gy, 0, r * 1.86, r * 1.86, 1.2, 10, "x", false, rot);
+    b.set(DARK, 0, 2);
+    for (const x of [8.4, 9.26])
+        b.cyl(x, gy, 0, r * 1.92, r * 1.92, 0.14, 10, "x", false, rot);
+    b.set(STEEL, 0, 2);
+    b.cyl(9.8, gy, 0, r * 1.06, r * 0.95, tip - 1.3 - 9.8, 10, "x", false, rot); // the tube to the brake
+    // muzzle brake: a collar, a core block and three wide baffle plates (the last one's front face is the tip)
+    b.set(DARK, 0, 2);
+    b.cyl(tip - 1.32, gy, 0, r * 1.26, r * 1.26, 0.22, 10, "x", true, rot);
+    b.set(GUN, 0, 2);
+    b.box(tip - 0.6, gy, 0, 0.575, r * 0.98, r * 1.18);
+    b.set(DARK, 0, 2);
+    for (const d of [1.06, 0.58, 0.11])
+        b.box(tip - d, gy, 0, 0.11, r * 1.42, r * 2.0);
+    b.set(GBLK, 0, 2);
+    b.mirrored((m) => {
+        for (const d of [0.82, 0.345])
+            decal(b, qz(m * r * 1.18, tip - d - 0.1, tip - d + 0.1, gy - r * 0.68, gy + r * 0.68, m), 0.006); // side ports
+    });
+    b.disc(tip + 0.002, gy, 0, r * 0.72, 8, "x", 1); // bore
+    b.part = 1;
+}
+/**
+ * Designer 30 Nov: the Strider's twin-tube artillery battery on the turret roof (part 1: turns with the turret), where
+ * the AA mount was: a turntable platform on the rear of the roof, two trunnion cheeks, and between them the elevated
+ * mass (built along +x, then pitched ARTY.el about the trunnion): cradle, two thick short tubes with breech blocks,
+ * recoil cylinders on top, an ammunition hopper over the breeches. Written in siege()'s coordinates before the rise.
+ */
+function striderArtillery(b) {
+    const A = ARTY, X = A.tx, Y = A.ty, top = SG.py + SG.h, COPPER_ = [0.7, 0.44, 0.2];
+    b.part = 1;
+    b.set(P3, 1, 1);
+    b.hull([[X - 1.05, top - 0.25], [X + 0.45, top - 0.25], [X + 0.4, top + 0.2], [X - 0.95, top + 0.2]], 1.05, 1.25); // platform
+    b.mirrored((s) => {
+        b.set(P2, 1, 1);
+        b.hull([[X - 0.95, top + 0.15], [X + 0.38, top + 0.15], [X + 0.3, Y + 0.1], [X, Y + 0.34], [X - 0.3, Y + 0.1]], 0.1, 0.1, s * 1.13); // trunnion cheek
+        G2(() => {
+            chevrons(b, qz(s * 1.23, X - 0.68, X + 0.3, top + 0.28, top + 0.56, s), 3);
+            b.set(GUN, 0, 1);
+            bolts(b, [X - 0.8, top + 0.22, s * 1.23], [X + 0.32, top + 0.22, s * 1.23], 5, [0, 0, s], 0.05);
+        });
+    });
+    b.set(STEEL, 0, 1);
+    b.cyl(X, Y, -1.31, 0.27, 0.27, 2.62, 8, "z", true, Math.PI / 8); // trunnion pin
+    const m = b.mark();
+    b.set(P3, 1, 1);
+    b.box(X + 0.15, Y - 0.33, 0, 0.75, 0.2, 1.0); // cradle
+    b.set(OLIVE, 0, 1);
+    b.box(X - 0.75, Y + 0.78, 0, 0.4, 0.3, 0.5); // ammunition hopper over the breeches
+    b.set(DARK, 0, 1);
+    decal(b, qy(Y + 1.08, X - 1.07, X - 0.43, -0.42, 0.42, 1), 0.006); // its open top
+    b.mirrored((s) => {
+        const z = s * A.z, r = A.r;
+        b.set(GUN, 0, 1);
+        b.box(X - 0.85, Y, z, 0.35, 0.5, 0.47); // breech block
+        b.set(DARK, 0, 1);
+        b.box(X - 0.75, Y + 0.6, s * 0.64, 0.25, 0.14, 0.14); // feed chute from the hopper
+        b.cyl(X - 0.5, Y, z, r * 1.32, r * 1.32, 0.3, 10, "x", true, Math.PI / 10); // breech ring
+        b.set(GUN, 0, 1);
+        b.cyl(X - 0.2, Y, z, r * 1.22, r * 1.16, 1.1, 10, "x", true, Math.PI / 10); // reinforce (in the cradle)
+        b.set(STEEL, 0, 1);
+        b.cyl(X + 0.9, Y, z, r, r * 0.96, A.len - 0.5 - 0.9, 10, "x", false, Math.PI / 10); // tube
+        b.set(HAZARD, 0, 1);
+        b.cyl(X + A.len - 0.78, Y, z, r * 1.04, r * 1.04, 0.16, 10, "x", false, Math.PI / 10); // hazard band behind the muzzle
+        b.set(DARK, 0, 1);
+        b.cyl(X + A.len - 0.5, Y, z, r * 1.24, r * 1.24, 0.5, 10, "x", true, Math.PI / 10); // muzzle collar (its front face: ARTY_TIPS)
+        b.set(GBLK, 0, 1);
+        b.disc(X + A.len + 0.002, Y, z, r * 0.74, 8, "x", 1); // bore
+        // recoil cylinder on top of the tube: the buffer, its rod, the yoke on the tube
+        b.set(STEEL, 0, 1);
+        b.cyl(X - 0.45, Y + 0.6, z, 0.14, 0.14, 1.45, 6, "x", true);
+        b.set(P1, 0, 1);
+        b.cyl(X + 1.0, Y + 0.6, z, 0.06, 0.06, 0.7, 5, "x", false);
+        b.set(DARK, 0, 1);
+        b.box(X + 1.72, Y + 0.5, z, 0.08, 0.22, 0.15);
+        G2(() => {
+            b.set(STEEL, 0, 1);
+            b.disc(X - 1.202, Y, z, 0.3, 8, "x", -1); // breech screw
+            b.set(DARK, 0, 1);
+            b.box(X - 1.24, Y + 0.05, z + s * 0.3, 0.05, 0.3, 0.05); // breech lever
+            chevrons(b, qz(s * 0.5, X - 1.1, X - 0.4, Y + 0.84, Y + 1.02, s), 3); // hazard stripes on the hopper
+        });
+    });
+    G2(() => {
+        b.set(COPPER_, 0, 1);
+        for (const z of [-0.26, 0, 0.26])
+            b.cyl(X - 0.6, Y + 1.0, z, 0.11, 0.03, 0.26, 6, "y", false); // shells standing in the hopper
+        b.set([1, 1, 1], 2, 1);
+        decal(b, qy(Y + 1.08, X - 1.05, X - 0.85, -0.38, 0.38, 1), 0.012); // team marker (the roof's is under the platform)
+    });
+    b.rotZ(m, A.el, X, Y);
+    b.part = 1;
+}
 /**
  * Frontline: the bipedal mech (player-only call-down). A blocky torso on two Strider legs (w1-walker MECH_WALKER hips at
  * 6.4 m), a cockpit slit, missile pods on both shoulders, a twin autocannon on the right arm and an arc lance on the left.
@@ -1086,7 +1212,7 @@ function siege() {
     b.grit = exports.GRIT;
     // W2 (designer 16 Nov 14:36, "massive, off the ground"): a heavy armoured box hull carried high on four thick legs
     // (belly 5 m up), big hip housings at its corners, a head module slung under the nose with the chin guns, the siege gun
-    // turret on a raised roof deck and the AA mount on the turret roof. Dark gunmetal core (team-tinted), armour plates in
+    // turret on a raised roof deck and the artillery battery on the turret roof. Dark gunmetal core (team-tinted), armour plates in
     // the team colour, warm vent strips. Built from the ground up (stance 0): model y = the sim's up.
     b.set(DKH);
     b.loft([
@@ -1145,18 +1271,10 @@ function siege() {
     b.box(7.9, 4.3, 0, 0.6, 0.42, 0.95);
     for (const [tx, ty, tz] of CHIN)
         gunAutocannon(b, tx, ty, tz, tx - 7.7, 2.0); // designer 20 Nov: twin autocannon
-    // siege gun turret on the roof deck, and the AA mount on its roof (part 1: turns with the aim)
-    tankTurret(b, SG.px, SG.py, SG.r, SG.h, SG.L, SG.R);
-    b.part = 1;
-    b.set(P3, 1, 1);
-    b.cyl(-1.3, SG.py + SG.h, 0, 0.6, 0.5, 0.5, 6, "y", false);
-    b.disc(-1.3, SG.py + SG.h + 0.5, 0, 0.5, 6, "y", 1);
-    b.set(P2, 1, 1);
-    b.box(-1.2, AA[0][1], 0, 0.45, 0.3, 0.42);
-    for (const [tx, ty, tz] of AA)
-        gunMG(b, tx, ty, tz, tx + 1.3, 1.5, false); // designer 20 Nov: twin heavy machine guns
-    b.set(GLASS, 0, 1);
-    b.box(-1.5, AA[0][1] + 0.4, 0, 0.12, 0.12, 0.3); // sight
+    // gun turret on the roof deck (designer 30 Nov: a heavy tank cannon), and the artillery battery on its roof
+    // (part 1: turns with the aim; it replaces the AA mount)
+    tankTurret(b, SG.px, SG.py, SG.r, SG.h, SG.L, SG.R, striderCannon);
+    striderArtillery(b);
     b.part = 0;
     // rear: engine block with a lit vent
     b.set(DKH);
@@ -8909,14 +9027,14 @@ function titanHull() {
         // crest: twin swept fins on the turret roof, a sensor bar between them
         b.mirrored((s) => {
             b.set(TP1, 1, 1);
-            b.hull([[-2.9, 10.3], [-1.0, 10.7], [-1.9, 12.3], [-3.3, 13.0]], 0.13, 0.08, s * 1.1);
+            b.hull([[-2.9, 10.3], [-1.0, 10.7], [-1.9, 12.3], [-3.3, 13.0]], 0.13, 0.08, s * 1.4); // designer 30 Nov: moved out (z 1.1) to flank the artillery battery
             b.set(GOLD, 0, 1);
-            b.hull([[-3.36, 13.1], [-3.2, 12.6], [-1.95, 12.2], [-1.8, 12.42]], 0.11, 0.11, s * 1.1);
+            b.hull([[-3.36, 13.1], [-3.2, 12.6], [-1.95, 12.2], [-1.8, 12.42]], 0.11, 0.11, s * 1.4);
         });
         b.set(DARK, 0, 1);
-        b.box(-2.5, 11.6, 0, 0.12, 0.12, 1.05);
+        b.box(-3.05, 12.5, 0, 0.12, 0.12, 1.35); // designer 30 Nov: behind and above the battery's hopper (was x -2.5, y 11.6)
         b.set(CORE, 4, 1);
-        b.box(-2.5, 11.6, 0, 0.14, 0.06, 0.6);
+        b.box(-3.05, 12.5, 0, 0.14, 0.06, 0.8);
         G2(() => {
             b.set([1, 1, 1], 2, 1);
             decal(b, qz(P.z + 0.78, -1.6, 1.3, P.y + 0.2, P.y + 0.36, 1), 0.03);
@@ -9099,8 +9217,8 @@ exports.MUZZLES = {
     rrstation: [], shieldpod: [],
     objlaser: [{ pts: [[0, 16, 0]], turret: false }], objcloak: [], objboost: [], // map objectives: the uplink's emitter tip
     objmortar: [{ pts: OBJ_MORTAR_TIPS, turret: true }], // the twin tubes' ends (the turntable facing +x)
-    objtitan: [{ pts: CHIN, turret: false }, { pts: [TT(SG.px, SG.py, SG.r, SG.h, SG.L)], turret: true }, { pts: AA, turret: true }], // the Titan: the Strider's own muzzles (the shoulder cannon's tip: TITAN_POD_TIP)
-    titan: [{ pts: CHIN, turret: false }, { pts: [TT(SG.px, SG.py, SG.r, SG.h, SG.L)], turret: true }, { pts: AA, turret: true }],
+    objtitan: [{ pts: [TT(SG.px, SG.py, SG.r, SG.h, SG.L)], turret: true }, { pts: CHIN, turret: false }, { pts: ARTY_TIPS, turret: true }], // the Titan: the Strider's own muzzles (the shoulder cannon's tip: TITAN_POD_TIP)
+    titan: [{ pts: [TT(SG.px, SG.py, SG.r, SG.h, SG.L)], turret: true }, { pts: CHIN, turret: false }, { pts: ARTY_TIPS, turret: true }],
     aapod: [{ pts: [[3.3, 4.9, 0.32], [3.3, 4.9, -0.32]], turret: true }], // designer 21 Nov: twin flak barrels (keep in step with buildings.json flak-turret-pod muzzles)
     droppod: [{ pts: [[exports.DP.gunTip, exports.DP.gunY, exports.DP.gunZ], [exports.DP.gunTip, exports.DP.gunY, -exports.DP.gunZ]], turret: true }, { pts: [[2.98, 5.12, exports.DP.podZ]], turret: true }], // ruling 130: twin guns; designer 21 Nov: a cannon (was 4 rocket tubes)
     bike: [{ pts: [[2.3, 0.45, 0.42], [2.3, 0.45, -0.42]], turret: false }, { pts: [[0.45, 1.4, 0]], turret: false }],
@@ -9114,7 +9232,7 @@ exports.MUZZLES = {
     artillery: [{ pts: [[1.4, 2.0, 0]], turret: true }, { pts: [[2.29, 5.19, 0]], turret: true }],
     flak: [{ pts: [[3.24, 3.91, 0.62], [3.24, 3.91, -0.62]], turret: true }],
     heavy: [{ pts: [TT(0, 1.85, 1.75, 0.95, 4.6)], turret: true }, { pts: [[1.2, 3.02, 0.7]], turret: true }, { pts: [[1.2, 3.02, 0.7]], turret: true }],
-    siege: [{ pts: CHIN, turret: false }, { pts: [TT(SG.px, SG.py, SG.r, SG.h, SG.L)], turret: true }, { pts: AA, turret: true }], // W2: chin guns, siege gun, AA (the sim muzzles: the middle of each pair)
+    siege: [{ pts: [TT(SG.px, SG.py, SG.r, SG.h, SG.L)], turret: true }, { pts: CHIN, turret: false }, { pts: ARTY_TIPS, turret: true }], // designer 30 Nov: heavy cannon (the big barrel), chin guns, artillery (where the AA was)
     air: [{ pts: [[1.8, 0.45, 2.3], [1.8, 0.45, -2.3]], turret: false }, { pts: [[4.5, 0.0, 0]], turret: true }, { pts: [[0.0, 0.6, 0.95], [0.0, 0.6, -0.95]], turret: false }],
     infantry: [{ pts: [[0.9, 1.16, 0.14]], turret: false }],
     economy: [{ pts: [[4.5, 1.05, 0]], turret: true }],
