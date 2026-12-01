@@ -1066,6 +1066,13 @@ ctx.onmessage = (ev) => {
                 if (sim && sim.fkit)
                     sim.fkit.credits.set(0, m.n);
                 break;
+            case "flTestSpawn": // test aid: a unit of a team beside the player
+                {
+                    const p = sim && sim.pilot(scen.pilotId), e = p && sim.entity(p.state === 0 ? p.vehicle : p.entity);
+                    if (e)
+                        sim.spawnUnit(String(m.type), m.team, e.x + (m.dx ?? 30), e.z + (m.dz ?? 0), { crew: "none" });
+                }
+                break;
             case "flTestGrade": // test aid: sets a team's vehicle grade
                 if (sim.fkit)
                     sim.fkit.vgrade.set(m.team * 1000 + sim.d.typeIds.indexOf(String(m.type)), m.g);

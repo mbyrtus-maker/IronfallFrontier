@@ -32,11 +32,12 @@ function legXfY(hip, reach, drop, k, yaw) {
     return (p, part) => { const q = f(p, part); return [hip[0] + q[0] * c - q[2] * sn, hip[1] + q[1], hip[2] + q[0] * sn + q[2] * c]; };
 }
 let T = [];
-if (kind === "mech" || kind === "mechwalk") {
-    T = tris(M.buildKind("mech", lo));
-    const leg = M.buildKind("mleg", lo), W = WK.MECH_WALKER;
+if (kind === "mech" || kind === "mechwalk" || kind === "mechb" || kind === "mechbwalk") {
+    const B = kind.startsWith("mechb");
+    T = tris(M.buildKind(B ? "mechb" : "mech", lo));
+    const leg = M.buildKind(B ? "mlegb" : "mleg", lo), W = WK.MECH_WALKER;
     W.hips.forEach((h, i) => {
-        const walk = kind === "mechwalk";
+        const walk = kind.endsWith("walk");
         const reach = walk ? (i ? -1.6 : 1.9) : 0.15, drop = walk ? (i ? -6.3 : -5.7) : -6.3;
         T.push(...tris(leg, legXf(h, reach, drop, W.legScale)));
     });

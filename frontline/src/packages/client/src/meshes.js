@@ -470,7 +470,7 @@ function cupola(b, x, y, rad, part) {
 }
 exports.KINDS = ["bike", "light", "medium", "artillery", "flak", "heavy", "siege", "air", "infantry", "economy", "structure", "tower", "mast", "silo", "extractor", "gastank", "battery", "reactor",
     "core", "factory", "pad", "dome", "bay", "carrier", "dropship", "node", "bunker", "wall", "hauler", "constructor", "fbv",
-    "barracks", "armoury", "techlab", "refinery", "uplink", "massdriver", "depot", "bgun0", "bgun1", "bgun2", "bikewreck", "scout", "rockettank", "sleg", "droppod", "fbturret", "fbwall", "mech", "gunship", "mleg", "flpod", "flcrate", "fldrop", "fldropwall", "fldropbase", "flrocket", "rrstation", "aapod", "shieldpod", "objlaser", "objcloak", "objmortar", "objboost", "objtitan", "titan"];
+    "barracks", "armoury", "techlab", "refinery", "uplink", "massdriver", "depot", "bgun0", "bgun1", "bgun2", "bikewreck", "scout", "rockettank", "sleg", "droppod", "fbturret", "fbwall", "mech", "gunship", "mleg", "mechb", "mlegb", "flpod", "flcrate", "fldrop", "fldropwall", "fldropbase", "flrocket", "rrstation", "aapod", "shieldpod", "objlaser", "objcloak", "objmortar", "objboost", "objtitan", "titan"];
 /** P3: a hover hull section (right half, bottom up): chamfered at the top, c the chamfer. */
 const hsec = (yb, ym, yt, wb, wm, wt, c) => [[yb, wb], [ym, wm], [yt - c, wt], [yt, wt - c]];
 /** P3: a dark hover nacelle along x at side z: tapered ends, round glow plates under it (the concept's hover engines). */
@@ -943,270 +943,484 @@ function prism(b, A, B) {
 }
 /** Frontline: the arc lance's glow (the coils, the emitter). */
 const ARC = [0.27, 0.88, 1.0];
-function mech() {
-    const b = new MeshBuilder();
-    b.grit = exports.GRIT;
-    // Graphics pass: a hunched armoured torso on a narrow pelvis. Dark gunmetal core (team-tinted), team-colour armour
-    // plates over it, a glazed cockpit nose under an armoured brow, box launchers on the shoulders, weapon arms.
-    const HX = 0.2, HY = 6.3;
-    // pelvis: a keel block between the two leg bearings (w1-walker MECH_WALKER hips), bearing bosses, hip guards
-    b.set(DKH);
-    b.loft([
-        [-1.05, hsec(5.95, 6.4, 6.95, 0.6, 0.85, 0.7, 0.15)],
-        [-0.55, hsec(5.55, 6.3, 7.15, 0.85, 1.08, 0.9, 0.2)],
-        [0.95, hsec(5.55, 6.3, 7.15, 0.85, 1.08, 0.9, 0.2)],
-        [1.4, hsec(5.95, 6.4, 6.95, 0.6, 0.8, 0.65, 0.15)],
-    ], [2]);
-    b.set(P2);
-    b.hull([[0.9, 5.7], [1.5, 6.05], [1.56, 6.9], [0.9, 7.1]], 0.5, 0.66); // groin plate
-    b.hull([[-0.6, 5.7], [-1.15, 6.05], [-1.2, 6.9], [-0.6, 7.1]], 0.5, 0.66); // rear plate
+// [mech redesign: bodies begin]
+/** Frontline (designer 30 Nov, the mech redesign): the visor / sensor glows, the two jump-jet bells on a mech's back
+ *  (main.js burns its jet flames from (-2.05, 6.95, +-0.68)) and a recessed missile bay face (2 x 3 tubes, tips at x 1.05). */
+const VISOR = [1.0, 0.42, 0.12];
+/** The Siege brawler's shield: the slab's thickness, and the x of its front face at height y (it leans back above and below the port). */
+const MSH_T = 0.42;
+const mechShieldX = (y) => (y > 7.86 ? 2.2 - (y - 7.86) * (0.3 / 1.99) : y < 7.04 ? 2.2 - (7.04 - y) * (0.28 / 1.09) : 2.2) + MSH_T;
+function mechJets(b) {
     b.mirrored((s) => {
-        b.set(STEEL, 0);
-        b.cyl(HX, HY, s > 0 ? 1.0 : -1.24, 0.76, 0.76, 0.24, 10, "z"); // bearing boss against the leg's hip drum
-        b.set(P1);
-        b.hull([[-0.95, 6.98], [1.15, 6.98], [1.5, 7.2], [1.15, 7.52], [-0.85, 7.52], [-1.2, 7.2]], 0.56, 0.46, s * 1.56); // hip guard
-    });
-    // waist: a slewing ring between the pelvis and the torso
-    b.set(STEEL, 0);
-    b.cyl(0.05, 7.05, 0, 1.12, 1.02, 0.5, 10, "y", false);
-    // torso core
-    b.set(DKH);
-    b.loft([
-        [-1.75, hsec(7.95, 8.6, 9.5, 0.9, 1.2, 1.0, 0.2)],
-        [-1.2, hsec(7.45, 8.5, 9.85, 1.25, 1.62, 1.4, 0.3)],
-        [0.9, hsec(7.4, 8.4, 9.85, 1.25, 1.66, 1.42, 0.3)],
-        [1.55, hsec(7.7, 8.4, 9.5, 0.95, 1.3, 1.1, 0.25)],
-    ], [2]);
-    // cockpit: a faceted glass nose between an armoured brow and a jaw plate, cheek plates either side
-    b.set(GLASS, 0);
-    b.loft([
-        [1.2, [[8.35, 0.9], [8.85, 0.95], [9.32, 0.8]]],
-        [1.9, [[8.4, 0.64], [8.85, 0.68], [9.25, 0.52]]],
-        [2.28, [[8.55, 0.3], [8.85, 0.34], [9.1, 0.24]]],
-    ]);
-    b.set(P1);
-    b.hull([[0.2, 9.3], [1.75, 9.22], [2.08, 9.36], [1.85, 9.62], [0.2, 10.0]], 1.02, 0.85); // brow hood
-    b.set(P2);
-    b.hull([[0.5, 7.5], [1.6, 7.78], [2.12, 8.25], [2.06, 8.42], [0.5, 8.42]], 0.82, 0.96); // jaw
-    b.mirrored((s) => {
-        b.set(P1);
-        b.hull([[0.8, 7.9], [1.55, 8.0], [1.82, 8.5], [1.7, 9.22], [0.8, 9.45]], 0.14, 0.14, s * 1.16); // cheek plate
-        b.hull([[-1.3, 7.55], [0.7, 7.55], [1.05, 8.0], [0.95, 9.35], [-1.25, 9.55], [-1.55, 8.3]], 0.14, 0.14, s * 1.79); // flank slab
-    });
-    // shoulder collar carrying the launchers (the sensor head on it removed: designer 19 Nov, "remove the head of the mech")
-    b.set(P2);
-    b.loft([
-        [-1.45, hsec(9.5, 9.7, 9.9, 1.3, 1.4, 1.2, 0.1)],
-        [-1.0, hsec(9.5, 9.75, 10.0, 1.5, 1.62, 1.35, 0.12)],
-        [0.9, hsec(9.5, 9.75, 10.0, 1.5, 1.62, 1.35, 0.12)],
-        [1.3, hsec(9.5, 9.62, 9.8, 1.2, 1.3, 1.1, 0.08)],
-    ], [2]);
-    // shoulder missile pods: an armoured box launcher each side, a 2 x 3 grid of tubes in a dark front face
-    for (const s of [1, -1]) {
-        const pz = s * 2.3;
-        b.set(STEEL, 0);
-        b.box(-0.1, 9.9, s * 1.62, 0.6, 0.2, 0.14); // pylon
-        b.set(P1);
-        b.loft([
-            [-1.15, hsec(9.86, 10.3, 10.8, 0.5, 0.6, 0.5, 0.12)],
-            [-0.85, hsec(9.72, 10.3, 10.92, 0.6, 0.7, 0.6, 0.14)],
-            [0.95, hsec(9.72, 10.3, 10.92, 0.6, 0.7, 0.6, 0.14)],
-        ], [2], pz);
-        b.set(DARK, 0);
-        b.box(0.97, 10.3, pz, 0.03, 0.52, 0.56);
-        for (const ty of [10.05, 10.55])
-            for (const tz of [-0.35, 0, 0.35]) {
-                b.set(GUN, 0);
-                b.cyl(0.93, ty, pz + tz, 0.16, 0.15, 0.12, 6, "x", false);
-                b.set(BLACK, 0);
-                b.disc(1.045, ty, pz + tz, 0.15, 6, "x", 1);
-            }
-    }
-    // arms: shoulder joint, pauldron, upper arm, elbow
-    for (const s of [1, -1]) {
-        const az = s * 2.6;
-        b.set(STEEL, 0);
-        b.cyl(-0.05, 9.15, s > 0 ? 1.6 : -2.3, 0.5, 0.5, 0.7, 10, "z");
-        b.set(P1);
-        b.loft([
-            [-0.78, [[8.75, 0.38], [8.95, 0.5], [9.3, 0.5], [9.58, 0.34]]],
-            [0.0, [[8.6, 0.46], [8.85, 0.6], [9.35, 0.6], [9.68, 0.4]]],
-            [0.78, [[8.75, 0.38], [8.95, 0.5], [9.3, 0.5], [9.58, 0.34]]],
-        ], [2], az);
-        b.set(DKH);
-        b.box(-0.05, 8.25, az, 0.34, 0.5, 0.3);
-        b.set(STEEL, 0);
-        b.cyl(-0.05, 7.72, s > 0 ? 2.12 : -3.08, 0.4, 0.4, 0.96, 8, "z");
-    }
-    // right forearm (+z): the twin autocannon. A receiver, an armoured top cover, a drum magazine behind, two barrels in
-    // sleeves with slotted muzzle brakes (MUZZLES.mech: the brake faces at x 3.6)
-    b.set(DKH);
-    b.loft([
-        [-1.0, hsec(7.12, 7.45, 7.78, 0.3, 0.36, 0.3, 0.08)],
-        [-0.7, hsec(6.98, 7.45, 7.95, 0.42, 0.5, 0.42, 0.12)],
-        [1.3, hsec(6.98, 7.45, 7.95, 0.42, 0.5, 0.42, 0.12)],
-        [1.75, hsec(7.14, 7.42, 7.7, 0.36, 0.42, 0.36, 0.08)],
-    ], [2], 2.6);
-    b.set(P1);
-    b.hull([[-0.6, 7.93], [1.2, 7.93], [1.42, 8.0], [1.2, 8.13], [-0.6, 8.13]], 0.42, 0.36, 2.6);
-    b.set(DARK, 0);
-    b.cyl(-1.6, 7.42, 2.6, 0.4, 0.44, 0.62, 8, "x");
-    for (const tz of [2.45, 2.75]) // designer 20 Nov: two proper cannon barrels (sleeve, extractor, box brake)
-        gunCannon(b, 1.7, 3.6, 7.4, tz, 0.078);
-    b.set(STEEL, 0);
-    b.box(2.72, 7.4, 2.6, 0.06, 0.13, 0.3); // barrel clamp
-    // left forearm (-z): the arc lance. A capacitor housing, a conductor with three glowing coils, a two-tine emitter fork
-    b.set(DKH);
-    b.loft([
-        [-1.1, hsec(7.15, 7.45, 7.75, 0.26, 0.32, 0.26, 0.07)],
-        [-0.7, hsec(7.0, 7.45, 7.92, 0.38, 0.46, 0.38, 0.1)],
-        [1.0, hsec(7.0, 7.45, 7.92, 0.38, 0.46, 0.38, 0.1)],
-        [1.3, hsec(7.15, 7.45, 7.75, 0.26, 0.32, 0.26, 0.07)],
-    ], [2], -2.6);
-    b.set(P1);
-    b.hull([[-0.6, 7.9], [0.9, 7.9], [1.08, 7.97], [0.9, 8.1], [-0.6, 8.1]], 0.38, 0.32, -2.6);
-    b.set(STEEL, 0);
-    b.cyl(1.3, 7.45, -2.6, 0.11, 0.09, 1.3, 6, "x", false);
-    b.set(ARC, 4);
-    for (const tx of [1.5, 1.85, 2.2])
-        b.cyl(tx, 7.45, -2.6, 0.25, 0.25, 0.12, 8, "x");
-    b.ball(2.75, 7.45, -2.6, 0.13, 0);
-    for (const u of [1, -1]) {
-        const Y = (y) => 7.45 + u * (y - 7.45);
-        b.set(DARK, 0);
-        prism(b, [[1.2, Y(7.7), -2.69], [1.2, Y(7.93), -2.69], [1.2, Y(7.93), -2.51], [1.2, Y(7.7), -2.51]], [[3.1, Y(7.6), -2.64], [3.1, Y(7.69), -2.64], [3.1, Y(7.69), -2.56], [3.1, Y(7.6), -2.56]]);
-        b.set(ARC, 4);
-        b.box(3.08, Y(7.63), -2.6, 0.06, 0.035, 0.055);
-    }
-    // back: the power pack, two exhaust stacks, two jump-jet bells
-    b.set(DKH);
-    b.loft([
-        [-2.5, hsec(7.95, 8.6, 9.4, 0.7, 0.9, 0.75, 0.15)],
-        [-2.15, hsec(7.65, 8.6, 9.7, 0.95, 1.2, 1.0, 0.2)],
-        [-1.6, hsec(7.65, 8.6, 9.7, 0.95, 1.2, 1.0, 0.2)],
-    ], [2]);
-    b.mirrored((s) => {
-        b.set(STEEL, 0);
-        b.cyl(-2.0, 9.6, s * 0.72, 0.2, 0.17, 0.75, 6, "y", false);
-        b.set(DARK, 0);
-        b.cyl(-2.0, 10.25, s * 0.72, 0.23, 0.23, 0.22, 6, "y", true);
         b.set(STEEL, 0);
         b.cyl(-2.05, 7.0, s * 0.68, 0.36, 0.24, 0.7, 8, "y", false);
         b.set(AMBER, 4);
         b.disc(-2.05, 7.0, s * 0.68, 0.3, 8, "y", -1);
     });
+}
+function mechCells(b, pz) {
+    b.set(DARK, 0);
+    b.box(1.0, 10.3, pz, 0.035, 0.5, 0.56);
+    for (const ty of [10.05, 10.55])
+        for (const tz of [-0.35, 0, 0.35]) {
+            b.set(GUN, 0);
+            b.cyl(0.97, ty, pz + tz, 0.16, 0.15, 0.08, 6, "x", false);
+            b.set(BLACK, 0);
+            b.disc(1.048, ty, pz + tz, 0.15, 6, "x", 1);
+        }
+}
+/** The arc lance's emitter along x at (y 7.45, z): a conductor from x0 with two glowing coils and a two-tine fork to x 3.1. */
+function mechLance(b, x0, z) {
+    b.set(STEEL, 0);
+    b.cyl(x0, 7.45, z, 0.12, 0.09, 2.72 - x0, 6, "x", false);
+    b.set(ARC, 4);
+    for (const tx of [x0 + 0.18, x0 + 0.5])
+        b.cyl(tx, 7.45, z, 0.23, 0.23, 0.12, 8, "x");
+    b.ball(2.8, 7.45, z, 0.13, 0);
+    for (const u of [1, -1]) {
+        const Y = (y) => 7.45 + u * (y - 7.45);
+        b.set(DARK, 0);
+        prism(b, [[x0 - 0.1, Y(7.6), z - 0.09], [x0 - 0.1, Y(7.78), z - 0.09], [x0 - 0.1, Y(7.78), z + 0.09], [x0 - 0.1, Y(7.6), z + 0.09]], [[3.1, Y(7.58), z - 0.04], [3.1, Y(7.66), z - 0.04], [3.1, Y(7.66), z + 0.04], [3.1, Y(7.58), z + 0.04]]);
+        b.set(ARC, 4);
+        b.box(3.08, Y(7.62), z, 0.06, 0.03, 0.055);
+    }
+}
+/**
+ * Frontline (designer 30 Nov): the mech, design A, the "Siege brawler". A broad wedge yoke across the shoulders (thin at
+ * the back, a blunt face in front with a missile bay let into each end), a sloped glacis prow under it with a narrow
+ * glowing visor slit set deep between the glacis, the jaw and two cheek blocks; the right arm a six-barrel rotary cannon
+ * (MUZZLES.mech: the barrel ring at x 3.6), the left arm a slab shield with the arc lance through its firing port.
+ */
+function mech() {
+    const b = new MeshBuilder();
+    b.grit = exports.GRIT;
+    const HX = 0.2, HY = 6.3;
+    // pelvis: a keel block between the two leg bearings (w1-walker MECH_WALKER hips), bearing bosses, hip guards
+    b.set(DKH);
+    b.loft([
+        [-1.05, hsec(5.95, 6.4, 6.95, 0.6, 0.85, 0.7, 0.15)],
+        [-0.55, hsec(5.55, 6.3, 7.15, 0.8, 1.02, 0.86, 0.2)],
+        [0.95, hsec(5.55, 6.3, 7.15, 0.8, 1.02, 0.86, 0.2)],
+        [1.4, hsec(5.95, 6.4, 6.95, 0.6, 0.8, 0.65, 0.15)],
+    ], [2]);
+    b.set(P2);
+    b.hull([[0.9, 5.45], [1.45, 5.75], [1.75, 6.6], [1.5, 7.05], [0.9, 7.1]], 0.42, 0.7); // groin wedge
+    b.hull([[-0.6, 5.7], [-1.15, 6.05], [-1.2, 6.9], [-0.6, 7.1]], 0.5, 0.66); // rear plate
+    b.mirrored((s) => {
+        b.set(STEEL, 0);
+        b.cyl(HX, HY, s > 0 ? 0.96 : -1.2, 0.76, 0.76, 0.24, 10, "z"); // bearing boss against the leg's hip drum
+        b.set(P1);
+        b.hull([[-1.1, 6.98], [1.2, 6.98], [1.6, 7.22], [1.2, 7.58], [-0.9, 7.58], [-1.35, 7.22]], 0.56, 0.44, s * 1.58); // hip guard
+    });
+    b.set(STEEL, 0);
+    b.cyl(0.05, 7.05, 0, 1.15, 1.05, 0.5, 10, "y", false); // waist ring
+    // torso core
+    b.set(DKH);
+    b.loft([
+        [-1.9, hsec(7.9, 8.6, 9.5, 1.0, 1.3, 1.1, 0.2)],
+        [-1.3, hsec(7.45, 8.5, 9.7, 1.4, 1.72, 1.5, 0.3)],
+        [1.2, hsec(7.45, 8.5, 9.7, 1.4, 1.72, 1.5, 0.3)],
+        [1.78, hsec(7.7, 8.5, 9.4, 1.1, 1.3, 1.15, 0.25)],
+    ], [2]);
+    // the yoke: a broad wedge across the shoulders, its blunt front face carrying the two missile bays
+    b.set(P1);
+    b.loft([
+        [-2.15, hsec(9.6, 9.9, 10.25, 2.2, 2.4, 2.2, 0.15)],
+        [-1.3, hsec(9.42, 9.95, 10.62, 2.72, 2.98, 2.8, 0.22)],
+        [0.55, hsec(9.5, 10.25, 10.98, 2.8, 3.02, 2.86, 0.22)],
+        [0.96, hsec(9.72, 10.3, 10.92, 2.8, 2.98, 2.84, 0.2)],
+    ], [2]);
+    for (const s of [1, -1])
+        mechCells(b, s * 2.3);
+    // the prow: a glacis over the visor slit, a jaw wedge under it, cheek blocks closing the slit's ends
+    b.set(P1);
+    b.hull([[0.3, 9.0], [2.35, 9.0], [2.5, 9.2], [1.25, 10.8], [0.3, 11.02]], 1.38, 1.1);
+    b.set(P2);
+    b.hull([[0.4, 7.5], [1.7, 7.58], [2.5, 8.2], [2.42, 8.62], [0.4, 8.62]], 1.05, 1.38);
+    b.set(BLACK, 0);
+    b.box(1.6, 8.81, 0, 0.2, 0.2, 1.15);
+    b.set(VISOR, 4);
+    b.box(1.8, 8.81, 0, 0.03, 0.075, 0.92);
+    b.set(P1);
+    b.mirrored((s) => b.hull([[0.4, 8.58], [2.3, 8.58], [2.42, 8.81], [2.3, 9.04], [0.4, 9.04]], 0.13, 0.13, s * 1.26));
+    // arms: shoulder joint, an angular pauldron under the yoke's end, upper arm, elbow
+    for (const s of [1, -1]) {
+        const az = s * 2.6;
+        b.set(STEEL, 0);
+        b.cyl(-0.1, 9.0, s > 0 ? 1.55 : -2.3, 0.5, 0.5, 0.75, 10, "z");
+        b.set(P2);
+        b.hull([[-0.95, 8.62], [0.85, 8.62], [1.08, 9.1], [0.6, 9.5], [-0.75, 9.5], [-1.15, 9.1]], 0.66, 0.5, az + s * 0.04);
+        b.set(DKH);
+        b.box(-0.1, 8.15, az, 0.36, 0.5, 0.32);
+        b.set(STEEL, 0);
+        b.cyl(-0.1, 7.62, s > 0 ? 2.12 : -3.08, 0.42, 0.42, 0.96, 8, "z");
+    }
+    // right forearm (+z): the rotary cannon. An ammunition drum behind, the motor housing under an armoured cover, a
+    // bearing collar, six barrels round a spindle, a clamp and a muzzle ring
+    const GY = 7.4, GZ = 2.6, GR = 0.22;
+    b.set(DARK, 0);
+    b.cyl(-2.05, GY, GZ, 0.46, 0.5, 0.8, 8, "x");
+    b.set(DKH);
+    b.loft([
+        [-1.25, hsec(7.0, 7.4, 7.8, 0.32, 0.4, 0.32, 0.08)],
+        [-0.95, hsec(6.9, 7.4, 7.92, 0.42, 0.5, 0.42, 0.12)],
+        [0.9, hsec(6.9, 7.4, 7.92, 0.42, 0.5, 0.42, 0.12)],
+        [1.2, hsec(7.02, 7.4, 7.8, 0.36, 0.42, 0.36, 0.08)],
+    ], [2], GZ);
+    b.set(P1);
+    b.hull([[-0.85, 7.9], [0.85, 7.9], [1.25, 8.0], [0.85, 8.14], [-0.85, 8.14]], 0.44, 0.36, GZ);
+    b.set(STEEL, 0);
+    b.cyl(1.2, GY, GZ, 0.44, 0.4, 0.3, 10, "x", true);
+    b.cyl(1.5, GY, GZ, 0.37, 0.35, 0.6, 8, "x", true, Math.PI / 8); // barrel shroud
+    for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + Math.PI / 2, y = GY + Math.cos(a) * GR, z = GZ + Math.sin(a) * GR;
+        b.set(GUN, 0);
+        b.cyl(2.1, y, z, 0.078, 0.078, 1.5, 6, "x", false);
+        b.set(GBLK, 0);
+        b.disc(3.6, y, z, 0.076, 6, "x", 1);
+    }
+    b.set(STEEL, 0);
+    b.cyl(2.1, GY, GZ, 0.08, 0.08, 1.4, 5, "x", false);
+    b.set(DARK, 0);
+    b.cyl(2.7, GY, GZ, 0.33, 0.33, 0.1, 8, "x", true);
+    b.cyl(3.3, GY, GZ, 0.33, 0.33, 0.16, 8, "x", true);
+    // left forearm (-z): the arc lance's capacitor housing, the emitter out through the shield's port
+    const LZ = -2.6;
+    b.set(DKH);
+    b.loft([
+        [-1.1, hsec(7.1, 7.45, 7.8, 0.3, 0.36, 0.3, 0.08)],
+        [-0.75, hsec(6.95, 7.45, 7.95, 0.4, 0.48, 0.4, 0.1)],
+        [1.15, hsec(6.95, 7.45, 7.95, 0.4, 0.48, 0.4, 0.1)],
+        [1.45, hsec(7.12, 7.45, 7.78, 0.28, 0.34, 0.28, 0.07)],
+    ], [2], LZ);
+    b.set(P1);
+    b.hull([[-0.6, 7.93], [1.0, 7.93], [1.2, 8.0], [1.0, 8.13], [-0.6, 8.13]], 0.4, 0.33, LZ);
+    mechLance(b, 1.45, LZ);
+    // the shield: a slab in front of the left arm, faceted back at the top and the bottom, the lance's firing port
+    // through it, team trim (material 2), two brackets back to the forearm
+    const ST = MSH_T, slab = (y0, y1, w0, w1, x0, x1, zc = LZ) => prism(b, [[x0, y0, zc - w0], [x0, y0, zc + w0], [x1, y1, zc + w1], [x1, y1, zc - w1]], [[x0 + ST, y0, zc - w0], [x0 + ST, y0, zc + w0], [x1 + ST, y1, zc + w1], [x1 + ST, y1, zc - w1]]);
+    b.set(P1);
+    slab(7.86, 9.85, 1.2, 0.82, 2.2, 1.9);
+    slab(5.95, 7.04, 0.72, 1.2, 1.92, 2.2);
+    b.set(P2);
+    for (const m of [1, -1])
+        slab(7.04, 7.86, 0.45, 0.45, 2.2, 2.2, LZ + m * 0.75);
+    b.set(DARK, 0);
+    b.box(1.8, 8.05, LZ, 0.42, 0.1, 0.28);
+    b.box(1.8, 6.86, LZ, 0.42, 0.1, 0.28);
+    const sx = mechShieldX, trim = (y0, y1, z0, z1) => b.quad([sx(y0) + 0.02, y0, z0], [sx(y0) + 0.02, y0, z1], [sx(y1) + 0.02, y1, z1], [sx(y1) + 0.02, y1, z0], [0, (y0 + y1) / 2, (z0 + z1) / 2]);
+    b.set([1, 1, 1], 2);
+    trim(9.4, 9.64, LZ - 0.76, LZ + 0.76);
+    trim(8.0, 9.4, LZ - 0.11, LZ + 0.11);
+    trim(6.28, 6.9, LZ - 0.11, LZ + 0.11);
+    // back: the power pack, two angular exhaust stacks on the yoke's rear deck, two jump-jet bells
+    b.set(DKH);
+    b.loft([
+        [-2.6, hsec(7.95, 8.6, 9.35, 0.75, 0.95, 0.8, 0.15)],
+        [-2.25, hsec(7.65, 8.6, 9.6, 1.0, 1.25, 1.05, 0.2)],
+        [-1.7, hsec(7.65, 8.6, 9.6, 1.0, 1.25, 1.05, 0.2)],
+    ], [2]);
+    b.mirrored((s) => {
+        b.set(STEEL, 0);
+        b.hull([[-2.0, 10.3], [-1.25, 10.5], [-1.25, 11.0], [-1.7, 11.18], [-2.1, 10.98]], 0.32, 0.26, s * 1.5);
+        b.set(P2);
+        b.hull([[-2.45, 7.9], [-1.5, 7.55], [-1.35, 8.6], [-1.5, 9.45], [-2.35, 9.3]], 0.12, 0.12, s * 1.42); // tail plates beside the pack
+        b.set(DKH);
+        b.box(2.0, 8.75, LZ + s * 0.62, 0.12, 0.8, 0.07); // ribs up the shield's back
+    });
+    mechJets(b);
     G2(() => g2Mech(b));
     return b.build([0, 9, 0], 0, 0, 0.9);
 }
-/** Graphics pass: the mech's near detail. */
+/** Graphics pass: the Siege brawler's near detail. */
 function g2Mech(b) {
+    const TY = (x) => 10.62 + (x + 1.3) * (0.36 / 1.85); // the yoke's top deck
+    const deck = (x0, x1, z0, z1) => [[[x0, TY(x0), z0], [x1, TY(x1), z0], [x1, TY(x1), z1], [x0, TY(x0), z1]], [(x0 + x1) / 2, 9, (z0 + z1) / 2]];
     b.mirrored((s) => {
-        const z = s * 1.93;
-        // flank slabs: seams, a vent, markings, the team stripe, bolts
+        // yoke: deck vents over warm light, a deck seam, bolts, a hazard edge round each missile bay, warheads, lifting eyes
+        grille(b, deck(-1.05, -0.15, s * 1.1 - 0.36, s * 1.1 + 0.36), 4);
         b.set(PANEL, 1);
-        seam(b, [-0.45, 7.6, z], [-0.45, 8.55, z], [0, 0, s], 0.05);
-        seam(b, [-1.45, 8.55, z], [-0.6, 8.55, z], [0, 0, s], 0.05);
-        grille(b, qz(z, -1.3, -0.62, 7.82, 8.42, s), 4);
-        b.set(P1, 1);
-        markings(b, qz(z, 0.15, 0.85, 8.02, 8.26, s));
-        b.set([1, 1, 1], 2);
-        decal(b, qz(z, -0.3, 0.75, 7.72, 7.82, s), 0.02);
-        b.set(GUN, 0);
-        bolts(b, [-0.35, 7.63, z], [0.7, 7.63, z], 5, [0, 0, s], 0.045);
-        // cheeks: a headlamp, bolts; canopy frame
-        lampX(b, 1.84, 8.62, s * 1.16, 0.1);
-        b.set(GUN, 0);
-        bolts(b, [0.9, 9.2, s * 1.305], [1.6, 9.05, s * 1.305], 3, [0, 0, s], 0.045);
-        rod(b, [1.2, 9.32, s * 0.8], [1.9, 9.25, s * 0.52], 0.03, 3);
-        rod(b, [1.9, 9.25, s * 0.52], [2.28, 9.1, s * 0.24], 0.03, 3);
-        rod(b, [1.9, 8.4, s * 0.64], [1.9, 9.25, s * 0.52], 0.03, 3);
-        // smoke dischargers on the collar's front corners
-        b.set(DARK, 0);
-        for (let i = 0; i < 3; i++)
-            b.cyl(0.55, 10.09, s * (0.82 + i * 0.22), 0.085, 0.085, 0.45, 5, "x", true);
-        // hip guards: a seam, bolts, a hazard edge
-        b.set(GUN, 0);
-        bolts(b, [-0.7, 7.54, s * 1.56], [1.0, 7.54, s * 1.56], 5, [0, 1, 0], 0.05);
-        b.set(HAZARD, 0);
-        b.box(0.1, 7.0, s * 2.09, 0.9, 0.035, 0.03);
-        // pelvis: hoses up to the waist ring
-        b.set(DARK, 0);
-        rod(b, [0.75, 6.55, s * 0.98], [0.6, 7.3, s * 0.92], 0.06, 4);
-        rod(b, [-0.45, 6.55, s * 0.98], [-0.4, 7.3, s * 0.98], 0.06, 4);
-        // launchers: a hazard band, top covers, a rear vent, warheads in the tubes
-        const pz = s * 2.3;
-        b.set(HAZARD, 0);
-        b.loft([[-0.8, hsec(9.705, 10.3, 10.935, 0.615, 0.715, 0.615, 0.14)], [-0.66, hsec(9.705, 10.3, 10.935, 0.615, 0.715, 0.615, 0.14)]], [], pz);
+        seam(b, [-1.2, TY(-1.2), s * 1.72], [0.45, TY(0.45), s * 1.72], [-0.19, 1, 0], 0.05);
         b.set(P2, 1);
-        panel(b, qy(10.92, -0.5, 0.2, pz - 0.4, pz + 0.4, 1), 0.05, 0.1);
-        panel(b, qy(10.92, 0.25, 0.9, pz - 0.4, pz + 0.4, 1), 0.05, 0.1);
-        grille(b, qx(-1.15, pz - 0.36, pz + 0.36, 10.0, 10.6, -1), 3);
+        panel(b, deck(-0.9, 0.3, s * 2.2 - 0.34, s * 2.2 + 0.34), 0.05, 0.1);
+        b.set(GUN, 0);
+        bolts(b, [0.38, TY(0.38), s * 0.3], [0.38, TY(0.38), s * 2.5], 6, [-0.19, 1, 0], 0.045);
+        b.set(HAZARD, 0);
+        b.box(1.0, 9.74, s * 2.3, 0.04, 0.035, 0.6);
+        b.box(1.0, 10.86, s * 2.3, 0.04, 0.035, 0.6);
         b.set([0.7, 0.2, 0.14], 0);
         for (const ty of [10.05, 10.55])
             for (const tz of [-0.35, 0, 0.35])
-                b.cyl(0.98, ty, pz + tz, 0.1, 0.03, 0.09, 5, "x", true);
+                b.cyl(0.95, ty, s * 2.3 + tz, 0.1, 0.03, 0.09, 5, "x", true);
+        b.set(P2, 1);
+        b.box(1.08, 10.3, s * 1.64, 0.12, 0.6, 0.05); // bay cheek fins
+        b.box(1.08, 10.3, s * 2.94, 0.12, 0.56, 0.04);
+        // prow: glacis seams and bolts, a headlamp in each cheek, jaw vents
         b.set(PANEL, 1);
-        seam(b, [-0.3, 10.0, pz + s * 0.675], [-0.3, 10.7, pz + s * 0.61], [0, 0.1, s], 0.04, 0.03);
-        // pauldrons: the team stripe and bolts on the front facet; elbow caps
-        b.set([1, 1, 1], 2);
-        b.quad([0.1, 9.02, s * (2.6 + 0.6 - 0.1 * 0.1 / 0.78 + 0.015)], [0.6, 9.02, s * (2.6 + 0.6 - 0.1 * 0.6 / 0.78 + 0.015)], [0.6, 9.14, s * (2.6 + 0.6 - 0.1 * 0.6 / 0.78 + 0.015)], [0.1, 9.14, s * (2.6 + 0.6 - 0.1 * 0.1 / 0.78 + 0.015)], [0, 9.1, 0]);
-        b.set(DARK, 0);
-        b.cyl(-0.05, 7.72, s > 0 ? 3.08 : -3.12, 0.2, 0.2, 0.04, 6, "z");
-        b.cyl(-0.05, 9.15, s > 0 ? 3.19 : -3.23, 0.22, 0.22, 0.04, 6, "z");
-    });
-    // chest: a warm strip under the canopy, the nose bar, a brow seam, chevrons on the groin plate
-    b.set(AMBER, 4);
-    b.box(2.1, 8.36, 0, 0.02, 0.035, 0.7);
-    b.set(GUN, 0);
-    rod(b, [2.29, 8.55, 0], [2.29, 9.1, 0], 0.03, 3);
-    b.set(PANEL, 1);
-    seam(b, [0.3, 9.975, 0], [1.8, 9.635, 0], [0.22, 1, 0], 0.05);
-    b.set(GUN, 0);
-    bolts(b, [1.95, 9.5, -0.75], [1.95, 9.5, 0.75], 6, [1, 0.7, 0], 0.045);
-    chevrons(b, [[[1.507, 6.2, -0.5], [1.507, 6.2, 0.5], [1.55, 6.78, 0.5], [1.55, 6.78, -0.5]], [0, 6.5, 0]], 5);
-    b.set(LAMP, 4);
-    b.disc(1.92, 8.02, 0, 0.1, 6, "x", 1);
-    // an aerial on the collar's back (the head and its aerial, beacon and sensor are gone)
-    whip(b, -1.2, 9.9, -1.0, 1.7, null);
-    // autocannon: top cover bolts, a sight, a hazard band on the drum, vent slots (the ammunition chute from the pack read as a
-    // stray bar across the back of the right arm: removed, designer 19 Nov)
-    b.set(GUN, 0);
-    bolts(b, [-0.5, 8.13, 2.6], [1.1, 8.13, 2.6], 5, [0, 1, 0], 0.045);
-    b.set(DARK, 0);
-    b.box(0.2, 8.22, 2.82, 0.3, 0.09, 0.09);
-    b.set(GLASS, 0);
-    b.disc(0.51, 8.22, 2.82, 0.07, 5, "x", 1);
-    b.set(HAZARD, 0);
-    b.cyl(-1.35, 7.42, 2.6, 0.445, 0.45, 0.12, 8, "x", false);
-    b.set(BLACK, 0);
-    for (const x of [-0.3, 0.1, 0.5, 0.9])
-        b.quad([x, 7.25, 3.105], [x + 0.2, 7.25, 3.105], [x + 0.26, 7.42, 3.11], [x + 0.06, 7.42, 3.11], [x, 7.3, 2.6]);
-    b.set(BLACK, 0);
-    // arc lance: capacitor bottles along the housing, feed cables to the fork, a lit strip
-    b.set(STEEL, 0);
-    for (const x of [-0.45, 0.0, 0.45])
-        b.cyl(x, 8.1, -2.6, 0.13, 0.13, 0.3, 6, "x", true);
-    b.set(ARC, 4);
-    b.box(0.15, 7.45, -3.065, 0.7, 0.04, 0.012);
-    b.set(COPPER, 0);
-    b.cyl(1.62, 7.45, -2.6, 0.15, 0.15, 0.23, 6, "x", false);
-    b.cyl(1.97, 7.45, -2.6, 0.15, 0.15, 0.23, 6, "x", false);
-    b.set(DARK, 0);
-    rod(b, [0.9, 7.95, -2.45], [1.6, 7.86, -2.52], 0.04, 3);
-    rod(b, [0.9, 6.98, -2.75], [1.6, 7.04, -2.68], 0.04, 3);
-    // back: pack grille over warm light, tail lamps, stack glow, a ladder
-    b.set(AMBER, 4);
-    decal(b, qx(-2.5, -0.5, 0.5, 8.2, 9.15, -1), 0.006);
-    grille(b, qx(-2.5, -0.55, 0.55, 8.15, 9.2, -1), 5);
-    b.mirrored((s) => {
-        b.set(RED, 4);
-        decal(b, qx(-2.5, s > 0 ? 0.6 : -0.82, s > 0 ? 0.82 : -0.6, 8.3, 8.42, -1), 0.02);
-        b.set(AMBER, 4);
-        b.disc(-2.0, 10.48, s * 0.72, 0.15, 6, "y", 1);
+        seam(b, [2.42, 9.32, s * 0.55], [1.3, 10.75, s * 0.55], [0.79, 0.62, 0], 0.05);
         b.set(GUN, 0);
-        bolts(b, [-2.1, 9.72, s * 0.3], [-1.65, 9.72, s * 0.3], 3, [0, 1, 0], 0.045);
+        bolts(b, [2.3, 9.47, s * 0.2], [2.3, 9.47, s * 1.15], 3, [0.79, 0.62, 0], 0.045);
+        lampX(b, 2.36, 8.81, s * 1.26, 0.085);
+        grille(b, [[[1.9, 7.74, s * 0.25], [1.9, 7.74, s * 0.85], [2.38, 8.11, s * 0.85], [2.38, 8.11, s * 0.25]], [1.5, 8.2, s * 0.55]], 3);
+        // hip guards: bolts, a hazard edge; pelvis hoses up to the waist ring
+        b.set(GUN, 0);
+        bolts(b, [-0.75, 7.6, s * 1.58], [1.05, 7.6, s * 1.58], 5, [0, 1, 0], 0.05);
+        b.set(HAZARD, 0);
+        b.box(0.05, 7.0, s * 2.1, 0.95, 0.035, 0.03);
+        b.set(DARK, 0);
+        rod(b, [0.75, 6.55, s * 0.94], [0.6, 7.3, s * 0.9], 0.06, 4);
+        rod(b, [-0.45, 6.55, s * 0.94], [-0.4, 7.3, s * 0.94], 0.06, 4);
+        // pauldrons: the team stripe, bolts; elbow and shoulder caps
+        const pz = s * (2.64 + 0.66);
+        b.set([1, 1, 1], 2);
+        b.quad([-0.6, 8.68, pz + s * 0.02], [0.6, 8.68, pz + s * 0.02], [0.6, 8.8, pz + s * 0.005], [-0.6, 8.8, pz + s * 0.005], [0, 8.74, 0]);
+        b.set(DARK, 0);
+        b.cyl(-0.1, 7.62, s > 0 ? 3.08 : -3.12, 0.2, 0.2, 0.04, 6, "z");
+        // exhaust stacks: dark mouths, a glow inside
+        b.set(BLACK, 0);
+        b.quad([-2.06, 11.0, s * 1.5 - 0.2], [-1.72, 11.17, s * 1.5 - 0.2], [-1.72, 11.17, s * 1.5 + 0.2], [-2.06, 11.0, s * 1.5 + 0.2], [-1.8, 10.6, s * 1.5]);
+        b.set(RED, 4);
+        decal(b, qx(-2.6, s > 0 ? 0.62 : -0.84, s > 0 ? 0.84 : -0.62, 8.3, 8.42, -1), 0.02);
     });
+    // prow: a brow lip over the slit, hazard chevrons on the groin wedge, a hatch and an aerial on the deck
+    b.set(DARK, 0);
+    b.box(2.2, 9.03, 0, 0.12, 0.035, 1.0);
+    b.set(GUN, 0);
+    for (const z of [-0.5, 0, 0.5])
+        b.box(1.86, 8.81, z, 0.04, 0.14, 0.03); // visor bars
+    chevrons(b, [[[1.474, 5.818, -0.44], [1.474, 5.818, 0.44], [1.726, 6.532, 0.56], [1.726, 6.532, -0.56]], [0, 6.3, 0]], 5);
+    b.set(P1, 1);
+    markings(b, [[[1.891, 9.98, -1.12], [1.891, 9.98, -0.66], [1.539, 10.43, -0.66], [1.539, 10.43, -1.12]], [0.5, 9.5, -0.9]]);
+    hatch(b, -0.4, TY(-0.4) + 0.02, 0, 0.36);
+    whip(b, -1.6, 10.5, -2.3, 1.6, null);
+    // rotary cannon: cover bolts, a sight, a hazard band on the drum, vent slots, the feed chute, a shroud over the breech
+    b.set(GUN, 0);
+    bolts(b, [-0.7, 8.14, 2.6], [0.75, 8.14, 2.6], 5, [0, 1, 0], 0.045);
+    b.set(DARK, 0);
+    b.box(0.2, 8.23, 2.82, 0.3, 0.09, 0.09);
+    b.set(GLASS, 0);
+    b.disc(0.51, 8.23, 2.82, 0.07, 5, "x", 1);
+    b.set(HAZARD, 0);
+    b.cyl(-1.8, 7.4, 2.6, 0.495, 0.505, 0.12, 8, "x", false);
+    b.set(BLACK, 0);
+    for (const x of [-0.6, -0.2, 0.2, 0.6])
+        b.quad([x, 7.22, 3.105], [x + 0.2, 7.22, 3.105], [x + 0.26, 7.4, 3.11], [x + 0.06, 7.4, 3.11], [x, 7.3, 2.6]);
+    b.set(BLACK, 0);
+    for (let i = 0; i < 8; i++) { // shroud ports
+        const a = (i / 8) * Math.PI * 2;
+        b.box(1.8, 7.4 + Math.cos(a) * 0.335, 2.6 + Math.sin(a) * 0.335, 0.14, 0.035, 0.035);
+    }
+    // arc lance: capacitor bottles along the housing, feed cables, a lit strip, copper windings
+    b.set(STEEL, 0);
+    for (const x of [-0.4, 0.05, 0.5])
+        b.cyl(x, 8.12, -2.6, 0.13, 0.13, 0.3, 6, "x", true);
+    b.set(ARC, 4);
+    b.box(0.2, 7.45, -3.085, 0.7, 0.04, 0.012);
+    b.set(COPPER, 0);
+    b.cyl(1.76, 7.45, -2.6, 0.15, 0.15, 0.2, 6, "x", false);
+    // shield: a rim round the port, bolts, hazard chevrons along the foot, markings, grab bars behind
+    const sx = mechShieldX, FX = 2.2 + MSH_T;
+    const face = (y0, y1, z0, z1) => [[[sx(y0), y0, z0], [sx(y0), y0, z1], [sx(y1), y1, z1], [sx(y1), y1, z0]], [0, (y0 + y1) / 2, (z0 + z1) / 2]];
+    b.set(GUN, 0);
+    b.box(FX + 0.01, 7.9, -2.6, 0.04, 0.05, 0.38);
+    b.box(FX + 0.01, 7.0, -2.6, 0.04, 0.05, 0.38);
+    for (const m of [1, -1]) {
+        b.set(GUN, 0);
+        b.box(FX + 0.01, 7.45, -2.6 + m * 0.34, 0.04, 0.4, 0.04);
+        bolts(b, [sx(8.1), 8.1, -2.6 + m * 1.0], [sx(9.6), 9.6, -2.6 + m * 0.74], 4, [1, 0.15, 0], 0.05);
+        bolts(b, [FX, 7.14, -2.6 + m * 1.06], [FX, 7.76, -2.6 + m * 1.06], 2, [1, 0, 0], 0.05);
+        b.set(P2, 1);
+        panel(b, face(8.05, 9.2, -2.6 + m * 0.54 - 0.32, -2.6 + m * 0.54 + 0.32), 0.05, 0.12);
+    }
+    chevrons(b, face(6.0, 6.16, -2.6 - 0.7, -2.6 + 0.7), 6);
+    b.set(P1, 1);
+    markings(b, face(6.45, 6.7, -2.6 + 0.28, -2.6 + 0.9));
+    // back: pack grille over warm light, a ladder
+    b.set(AMBER, 4);
+    decal(b, qx(-2.6, -0.5, 0.5, 8.2, 9.1, -1), 0.006);
+    grille(b, qx(-2.6, -0.55, 0.55, 8.15, 9.15, -1), 5);
 }
+/**
+ * Frontline (designer 30 Nov): the mech, design B, the "Walking gun platform" (kind mechb, legs mlegb). A tall upright
+ * box torso between two full-height weapon towers: each tower's front has an armoured bay at the bottom (right: the twin
+ * autocannon, left: the arc lance) and a missile bay at the top (the same muzzle points as MUZZLES.mech), a cooling vent
+ * bank on its flank; a small armoured sensor head on the roof, a radar mast on the back.
+ */
+function mechB() {
+    const b = new MeshBuilder();
+    b.grit = exports.GRIT;
+    const HX = 0.2, HY = 6.3;
+    // pelvis: a keel block between the leg bearings, a skid plate, a turntable
+    b.set(DKH);
+    b.loft([
+        [-1.0, hsec(5.9, 6.4, 6.95, 0.6, 0.85, 0.7, 0.15)],
+        [-0.5, hsec(5.6, 6.3, 7.1, 0.85, 1.08, 0.9, 0.2)],
+        [0.9, hsec(5.6, 6.3, 7.1, 0.85, 1.08, 0.9, 0.2)],
+        [1.35, hsec(5.9, 6.4, 6.95, 0.6, 0.8, 0.65, 0.15)],
+    ], [2]);
+    b.set(P2);
+    b.hull([[0.85, 5.7], [1.45, 6.0], [1.5, 6.85], [0.85, 7.05]], 0.5, 0.62);
+    b.hull([[-0.55, 5.7], [-1.1, 6.0], [-1.15, 6.85], [-0.55, 7.05]], 0.5, 0.62);
+    b.mirrored((s) => {
+        b.set(STEEL, 0);
+        b.cyl(HX, HY, s > 0 ? 1.0 : -1.24, 0.72, 0.72, 0.24, 10, "z");
+    });
+    b.set(STEEL, 0);
+    b.cyl(0, 6.95, 0, 1.25, 1.25, 0.42, 12, "y", false);
+    // torso: a tall box, a breastplate down its front
+    b.set(DKH);
+    b.loft([
+        [-1.7, hsec(7.6, 9.3, 10.9, 1.5, 1.7, 1.55, 0.25)],
+        [-1.3, hsec(7.3, 9.3, 11.3, 1.75, 1.92, 1.8, 0.3)],
+        [0.9, hsec(7.3, 9.3, 11.3, 1.75, 1.92, 1.8, 0.3)],
+        [1.25, hsec(7.5, 9.3, 11.1, 1.5, 1.65, 1.5, 0.25)],
+    ], [2]);
+    b.set(P1);
+    b.hull([[0.9, 7.35], [1.5, 7.7], [1.68, 9.0], [1.5, 10.95], [0.9, 11.38]], 0.95, 1.12);
+    // weapon towers: full-height armoured columns at the torso's front corners
+    for (const s of [1, -1]) {
+        const tz = s * 2.36, mz = s * 2.3, gz = s * 2.6;
+        b.set(P2);
+        b.loft([
+            [-1.05, hsec(7.15, 9.0, 10.85, 0.5, 0.62, 0.52, 0.15)],
+            [-0.65, hsec(6.85, 9.0, 11.08, 0.66, 0.76, 0.66, 0.2)],
+            [0.96, hsec(6.85, 9.0, 11.08, 0.66, 0.76, 0.66, 0.2)],
+        ], [2], tz);
+        // the upper bay: the missile cells behind an armoured frame
+        mechCells(b, mz);
+        b.set(P1);
+        b.box(1.16, 10.93, mz, 0.24, 0.08, 0.7);
+        b.box(1.12, 9.7, mz, 0.2, 0.07, 0.7);
+        b.box(1.14, 10.31, mz + s * 0.65, 0.22, 0.56, 0.06);
+        b.box(1.14, 10.31, mz - s * 0.65, 0.22, 0.56, 0.06);
+        // the lower bay: a frame round a dark breech wall
+        b.set(DARK, 0);
+        b.box(1.0, 7.4, gz, 0.035, 0.34, 0.4);
+        b.set(P1);
+        b.box(1.2, 7.82, gz, 0.28, 0.08, 0.52);
+        b.box(1.16, 6.98, gz, 0.24, 0.08, 0.52);
+        b.box(1.18, 7.4, gz + s * 0.47, 0.26, 0.36, 0.06);
+        b.box(1.18, 7.4, gz - s * 0.47, 0.26, 0.36, 0.06);
+        // the flank's cooling vent bank: four louvres
+        b.set(STEEL, 0);
+        for (let i = 0; i < 4; i++)
+            b.box(0.05, 8.3 + i * 0.36, s * 3.13, 0.62, 0.1, 0.05);
+        b.set([1, 1, 1], 2);
+        b.box(0.97, 8.75, tz, 0.02, 0.62, 0.09); // team strip between the bays
+    }
+    for (const tz of [2.45, 2.75]) // the twin autocannon out of the lower right bay
+        gunCannon(b, 1.0, 3.6, 7.4, tz, 0.078);
+    b.set(STEEL, 0);
+    b.box(2.72, 7.4, 2.6, 0.06, 0.13, 0.3); // barrel clamp
+    b.set(DKH);
+    b.cyl(1.0, 7.45, -2.6, 0.3, 0.26, 0.45, 8, "x", true); // the arc lance out of the lower left bay
+    mechLance(b, 1.45, -2.6);
+    // roof: the sensor head on a neck, the radar mast on the back
+    b.set(STEEL, 0);
+    b.cyl(0.45, 11.3, 0, 0.36, 0.32, 0.24, 8, "y", false);
+    b.set(P1);
+    b.hull([[-0.2, 11.52], [1.05, 11.52], [1.17, 11.64], [1.17, 11.98], [0.9, 12.14], [-0.2, 12.14]], 0.5, 0.42);
+    b.set(COOLWIN, 4);
+    b.box(1.17, 11.82, 0, 0.02, 0.06, 0.32);
+    b.set(STEEL, 0);
+    b.cyl(-1.3, 11.2, -0.95, 0.1, 0.07, 2.0, 5, "y", false);
+    b.set(DARK, 0);
+    b.box(-1.3, 13.3, -0.95, 0.07, 0.3, 0.8);
+    b.box(-1.3, 13.72, -0.95, 0.09, 0.12, 0.2);
+    // back: the power pack, two exhaust stacks, the jump-jet bells
+    b.set(DKH);
+    b.loft([
+        [-2.55, hsec(7.95, 8.9, 9.9, 0.8, 1.0, 0.85, 0.15)],
+        [-2.2, hsec(7.65, 8.9, 10.2, 1.05, 1.3, 1.1, 0.2)],
+        [-1.6, hsec(7.65, 8.9, 10.2, 1.05, 1.3, 1.1, 0.2)],
+    ], [2]);
+    b.mirrored((s) => {
+        b.set(STEEL, 0);
+        b.cyl(-2.0, 10.1, s * 0.75, 0.2, 0.17, 0.95, 6, "y", false);
+        b.set(DARK, 0);
+        b.cyl(-2.0, 10.95, s * 0.75, 0.23, 0.23, 0.22, 6, "y", true);
+    });
+    mechJets(b);
+    G2(() => g2MechB(b));
+    return b.build([0, 9, 0], 0, 0, 0.9);
+}
+/** Graphics pass: the gun platform's near detail. */
+function g2MechB(b) {
+    b.mirrored((s) => {
+        const tz = s * 2.36, fz = s * 3.12, mz = s * 2.3, gz = s * 2.6;
+        // towers: the vent bank's dark backing and warm light, seams, bolts, markings, hazard sills on the bays, warheads
+        b.set(BLACK, 0);
+        decal(b, qz(fz, -0.6, 0.7, 8.16, 9.52, s), 0.008);
+        b.set(AMBER, 4);
+        decal(b, qz(fz, -0.5, 0.6, 8.48, 8.52, s), 0.016);
+        decal(b, qz(fz, -0.5, 0.6, 9.2, 9.24, s), 0.016);
+        b.set(PANEL, 1);
+        seam(b, [-0.75, 7.2, fz], [-0.75, 10.7, fz], [0, 0, s], 0.05);
+        seam(b, [-0.7, 9.75, fz], [0.9, 9.75, fz], [0, 0, s], 0.05);
+        b.set(P1, 1);
+        markings(b, qz(fz, -0.4, 0.5, 10.1, 10.36, s));
+        b.set(GUN, 0);
+        bolts(b, [-0.6, 7.95, fz], [0.85, 7.95, fz], 5, [0, 0, s], 0.045);
+        bolts(b, [-0.6, 10.75, fz], [0.85, 10.75, fz], 5, [0, 0, s], 0.045);
+        b.set(HAZARD, 0);
+        b.box(1.33, 9.7, mz, 0.02, 0.06, 0.66);
+        b.box(1.41, 6.98, gz, 0.02, 0.07, 0.48);
+        b.set([0.7, 0.2, 0.14], 0);
+        for (const ty of [10.05, 10.55])
+            for (const z of [-0.35, 0, 0.35])
+                b.cyl(0.95, ty, mz + z, 0.1, 0.03, 0.09, 5, "x", true);
+        b.set(P1, 1);
+        panel(b, qy(11.08, -0.5, 0.8, tz - 0.4, tz + 0.4, 1), 0.05, 0.1);
+        lampX(b, 1.0, 8.02, tz - s * 0.3, 0.09);
+        // torso: hoses to the turntable, a roof rail, tail lamps
+        b.set(DARK, 0);
+        rod(b, [0.7, 6.5, s * 0.98], [0.6, 7.35, s * 1.0], 0.06, 4);
+        rod(b, [-0.4, 6.5, s * 0.98], [-0.4, 7.35, s * 1.0], 0.06, 4);
+        rod(b, [-1.0, 11.5, s * 1.4], [0.3, 11.5, s * 1.4], 0.03, 3);
+        for (const x of [-1.0, -0.35, 0.3])
+            rod(b, [x, 11.3, s * 1.4], [x, 11.5, s * 1.4], 0.03, 3);
+        b.set(RED, 4);
+        decal(b, qx(-2.55, s > 0 ? 0.64 : -0.86, s > 0 ? 0.86 : -0.64, 8.3, 8.42, -1), 0.02);
+        b.set(AMBER, 4);
+        b.disc(-2.0, 11.18, s * 0.75, 0.15, 6, "y", 1);
+        // head: cheek sensors
+        b.set(DARK, 0);
+        b.box(0.6, 11.83, s * 0.5, 0.2, 0.12, 0.05);
+    });
+    // breastplate: a centre seam, ladder rungs, a hatch plate with a lit port, hazard chevrons at its foot, bolts
+    const bx = (y) => (y < 9.0 ? 1.5 + (y - 7.7) * (0.18 / 1.3) : 1.68 - (y - 9.0) * (0.18 / 1.95));
+    const plate = (y0, y1, z0, z1) => [[[bx(y0), y0, z0], [bx(y0), y0, z1], [bx(y1), y1, z1], [bx(y1), y1, z0]], [0, (y0 + y1) / 2, (z0 + z1) / 2]];
+    b.set(P2, 1);
+    panel(b, plate(9.3, 10.6, -0.6, 0.6), 0.05, 0.1);
+    b.set(COOLWIN, 4);
+    decal(b, plate(10.05, 10.25, -0.3, 0.3), 0.075);
+    chevrons(b, plate(7.78, 7.98, -0.8, 0.8), 6);
+    b.set(GUN, 0);
+    for (let i = 0; i < 4; i++)
+        rod(b, [bx(8.2 + i * 0.26) + 0.08, 8.2 + i * 0.26, -0.28], [bx(8.2 + i * 0.26) + 0.08, 8.2 + i * 0.26, 0.28], 0.03, 3);
+    bolts(b, [bx(10.8) + 0.0, 10.8, -0.8], [bx(10.8), 10.8, 0.8], 6, [1, 0.09, 0], 0.045);
+    // head: a brow, an aerial; the mast: a beacon, stays, a second dish
+    b.set(P2, 1);
+    b.box(1.02, 12.16, 0, 0.2, 0.03, 0.46);
+    whip(b, -0.1, 12.14, 0.3, 1.1, null);
+    beacon(b, -1.3, 13.84, -0.95, RED, 0.1);
+    b.set(GUN, 0);
+    rod(b, [-1.3, 12.3, -0.95], [-0.8, 11.3, -0.95], 0.03, 3);
+    rod(b, [-1.3, 12.3, -0.95], [-1.3, 11.3, -0.3], 0.03, 3);
+    b.set(GLASS, 0);
+    b.box(-1.225, 13.3, -0.95, 0.008, 0.24, 0.72);
+    sensorDome(b, -0.9, 11.3, 0.9, 0.26);
+    // weapons: the cannon bay's feed boxes, the lance bay's copper windings
+    b.set(OLIVE, 0);
+    b.box(1.2, 7.4, 2.22, 0.2, 0.2, 0.06);
+    b.set(COPPER, 0);
+    b.cyl(1.76, 7.45, -2.6, 0.15, 0.15, 0.2, 6, "x", false);
+    // back: pack grille over warm light
+    b.set(AMBER, 4);
+    decal(b, qx(-2.55, -0.55, 0.55, 8.25, 9.55, -1), 0.006);
+    grille(b, qx(-2.55, -0.6, 0.6, 8.2, 9.6, -1), 6);
+}
+// [mech redesign: bodies end]
 function siege() {
     const b = new MeshBuilder();
     b.grit = exports.GRIT;
@@ -1682,128 +1896,195 @@ function flCrate() {
     });
     return b.build([0, 0, 0], 0, 0);
 }
-function mechLeg() {
+// [mech redesign: legs begin]
+/**
+ * Frontline (designer 30 Nov, the mech redesign): the mechs' mechanical foot (part 9: the sole at y 0 under the ankle, +x
+ * forward, kept level by the shader). An industrial walker's foot: a thick treaded sole, a big ankle knuckle in a yoke,
+ * hinged toe plates stepping down to a wedge prow, a heel spur; near detail: the hinge pins, rams from the yoke to the
+ * toes and the heel, tread lugs. w: the sole's half width.
+ */
+function mechFoot(b, w) {
+    const P = 9;
+    b.set(DARK, 0, P);
+    b.hull([[-1.0, 0], [1.8, 0], [2.02, 0.1], [1.98, 0.23], [-1.15, 0.25], [-1.15, 0.08]], w, w); // sole
+    b.set(P1, 1, P);
+    b.hull([[-0.8, 0.2], [0.76, 0.2], [0.76, 0.74], [0.4, 0.96], [-0.5, 0.96], [-0.8, 0.62]], w * 0.84, w * 0.62); // instep block
+    b.set(P2, 1, P);
+    b.hull([[0.72, 0.21], [1.3, 0.21], [1.3, 0.54], [0.72, 0.7]], w * 0.93, w * 0.86); // first toe plate
+    b.set(P1, 1, P);
+    b.hull([[1.26, 0.22], [1.76, 0.22], [1.76, 0.36], [1.26, 0.5]], w * 0.88, w * 0.8); // second toe plate
+    b.set(GUN, 0, P);
+    prism(b, [[1.7, 0.03, -w * 0.8], [1.7, 0.34, -w * 0.72], [1.7, 0.34, w * 0.72], [1.7, 0.03, w * 0.8]], [[2.5, 0.03, -w * 0.4], [2.5, 0.1, -w * 0.36], [2.5, 0.1, w * 0.36], [2.5, 0.03, w * 0.4]]); // wedge prow
+    prism(b, [[-1.0, 0.04, -0.26], [-1.0, 0.5, -0.22], [-1.0, 0.5, 0.22], [-1.0, 0.04, 0.26]], [[-1.8, 0.02, -0.09], [-1.8, 0.14, -0.08], [-1.8, 0.14, 0.08], [-1.8, 0.02, 0.09]]); // heel spur
+    b.set(P2, 1, P);
+    b.hull([[-1.12, 0.2], [-0.76, 0.2], [-0.76, 0.6], [-1.0, 0.6]], w * 0.6, w * 0.5); // heel block
+    // ankle knuckle: a drum on a dark axle between two yoke cheeks
+    b.set(STEEL, 0, P);
+    b.cyl(0.25, 0.92, -w * 0.5, 0.56, 0.56, w, 10, "z", true);
+    b.set(DARK, 0, P);
+    b.cyl(0.25, 0.92, -w * 0.92, 0.24, 0.24, w * 1.84, 6, "z", true);
+    b.set(P2, 1, P);
+    b.mirrored((s) => b.hull([[-0.55, 0.3], [1.05, 0.3], [0.66, 1.28], [-0.16, 1.28]], 0.07, 0.07, s * w * 0.62));
+    G2(() => {
+        b.set(STEEL, 0, P);
+        b.cyl(0.74, 0.66, -w * 0.9, 0.1, 0.1, w * 1.8, 6, "z", true); // hinge pins of the toe plates
+        b.cyl(1.28, 0.5, -w * 0.86, 0.085, 0.085, w * 1.72, 6, "z", true);
+        b.cyl(1.73, 0.345, -w * 0.78, 0.075, 0.075, w * 1.56, 6, "z", true);
+        b.mirrored((s) => {
+            const z = s * w * 0.82;
+            b.set(STEEL, 0, P);
+            rod(b, [0.12, 1.14, z], [0.72, 0.86, z], 0.1, 5); // toe ram: barrel, rod, lug
+            b.set(GLASS, 0, P);
+            rod(b, [0.72, 0.86, z], [1.08, 0.68, z], 0.05, 4);
+            b.set(DARK, 0, P);
+            b.box(1.1, 0.64, z, 0.09, 0.09, 0.08);
+            b.box(0.1, 1.15, z, 0.1, 0.1, 0.09);
+            b.set(BLACK, 0, P);
+            for (let i = 0; i < 4; i++)
+                b.box(-0.75 + i * 0.75, 0.115, s * (w + 0.025), 0.2, 0.1, 0.035); // tread lugs
+            b.set(GUN, 0, P);
+            bolts(b, [-0.3, 0.42, s * (w * 0.62 + 0.07)], [0.8, 0.42, s * (w * 0.62 + 0.07)], 4, [0, 0, s], 0.045);
+        });
+        b.set(STEEL, 0, P);
+        rod(b, [-0.24, 1.12, 0], [-0.64, 0.8, 0], 0.09, 5); // heel ram
+        b.set(GLASS, 0, P);
+        rod(b, [-0.64, 0.8, 0], [-0.92, 0.58, 0], 0.05, 4);
+        b.set(HAZARD, 0, P);
+        b.box(1.5, 0.435, 0, 0.07, 0.03, w * 0.62); // hazard bar across the second toe plate
+    });
+}
+/**
+ * Frontline (designer 30 Nov): one leg of a bipedal mech. heavy: the Siege brawler's squat, thick leg (kind mleg); else
+ * the gun platform's long, slim leg (kind mlegb). Same parts and bone lengths as the Strider leg (the shader's IK), drawn
+ * at MECH_WALKER.legScale. In the thigh's and the shin's own frames +x runs down the bone and +y is the front of the leg.
+ */
+function mechLeg(heavy = true) {
     const b = new MeshBuilder();
     b.grit = exports.GRIT;
     const L1 = w1_walker_ts_1.WALKER.L1, L2 = w1_walker_ts_1.WALKER.L2;
-    // Graphics pass. Drawn at MECH_WALKER.legScale (0.8). In the thigh's and the shin's own frames +y is the front of
-    // the leg (the knee points forward), -y the back (the rams).
+    const tw = heavy ? 0.72 : 0.5, sw = heavy ? 0.66 : 0.46; // thigh / shin half widths
     // hip: a bearing drum across the leg with dark axle caps, yoke cheeks up into the body's hip guard
     b.set(STEEL, 0, 0);
-    b.cyl(0, 0, -0.7, 0.68, 0.68, 1.4, 10, "z", true);
+    b.cyl(0, 0, -0.7, heavy ? 0.74 : 0.62, heavy ? 0.74 : 0.62, 1.4, 10, "z", true);
     b.set(DARK, 0, 0);
     b.cyl(0, 0, -0.78, 0.4, 0.4, 1.56, 8, "z", true);
     b.set(DKH, 1, 0);
-    b.mirrored((s) => b.box(-0.05, 0.5, s * 0.6, 0.5, 0.36, 0.09));
-    // thigh: a plated block, thick under the hip and tapering to the knee, a raised front plate, the knee joint
-    b.set(P1, 1, 7);
-    b.loft([
-        [-0.35, hsec(-0.5, 0.0, 0.55, 0.36, 0.5, 0.4, 0.14)],
-        [0.7, hsec(-0.72, 0.05, 0.8, 0.48, 0.64, 0.5, 0.2)],
-        [2.6, hsec(-0.62, 0.05, 0.72, 0.44, 0.58, 0.46, 0.18)],
-        [L1 - 0.75, hsec(-0.46, 0.0, 0.52, 0.36, 0.46, 0.38, 0.14)],
-        [L1 - 0.2, hsec(-0.36, 0.0, 0.4, 0.3, 0.4, 0.3, 0.1)],
-    ], [2]);
-    b.set(P2, 1, 7);
-    b.hull([[0.3, 0.78], [L1 - 1.3, 0.6], [L1 - 0.95, 0.84], [0.75, 1.1]], 0.5, 0.4);
-    b.set(STEEL, 0, 7);
-    b.cyl(L1, 0, -0.6, 0.6, 0.6, 1.2, 10, "z", true);
-    b.set(DARK, 0, 7);
-    b.cyl(L1, 0, -0.78, 0.3, 0.3, 1.56, 6, "z", true);
-    // shin: clevis discs round the knee, a calf swelling at the back, a forward knee cap and a greave, the ankle
-    b.set(DARK, 0, 8);
-    b.mirrored((s) => b.cyl(0, 0, s > 0 ? 0.6 : -0.74, 0.5, 0.5, 0.14, 8, "z", true));
-    b.set(P2, 1, 8);
-    b.loft([
-        [-0.1, hsec(-0.45, 0.0, 0.5, 0.36, 0.46, 0.38, 0.14)],
-        [0.9, hsec(-0.76, 0.0, 0.62, 0.46, 0.58, 0.46, 0.18)],
-        [2.2, hsec(-0.6, 0.0, 0.52, 0.4, 0.5, 0.4, 0.15)],
-        [L2 - 1.0, hsec(-0.36, 0.0, 0.38, 0.3, 0.38, 0.3, 0.1)],
-    ], [2]);
-    b.set(P1, 1, 8);
-    b.hull([[-0.55, 0.42], [1.2, 0.6], [1.55, 0.86], [0.3, 1.08], [-0.45, 0.96]], 0.54, 0.4); // knee cap
-    b.hull([[1.55, 0.5], [L2 - 1.1, 0.36], [L2 - 1.3, 0.6], [1.75, 0.82]], 0.44, 0.34); // greave
-    b.set(STEEL, 0, 8);
-    b.cyl(L2 - 1.1, 0, 0, 0.3, 0.26, 0.4, 8, "x", false);
-    b.ball(L2 - 0.7, 0, 0, 0.42, 0);
-    // foot: a broad sole, an armoured instep, trunnion cheeks round the ankle, two toes with claws and a heel spur
-    b.set(DARK, 0, 9);
-    b.loft([
-        [-1.15, [[0.0, 0.4], [0.2, 0.46], [0.32, 0.36]]],
-        [-0.75, [[0.0, 0.66], [0.24, 0.72], [0.42, 0.6]]],
-        [0.95, [[0.0, 0.8], [0.24, 0.86], [0.42, 0.72]]],
-        [1.3, [[0.0, 0.74], [0.2, 0.78], [0.3, 0.66]]],
-    ]);
-    b.set(P1, 1, 9);
-    b.hull([[-0.85, 0.42], [1.2, 0.42], [1.12, 0.62], [0.25, 0.76], [-0.62, 0.72]], 0.62, 0.48);
-    b.set(STEEL, 0, 9);
-    b.mirrored((s) => b.cyl(0.38, 0.62, s > 0 ? 0.44 : -0.6, 0.46, 0.46, 0.16, 8, "z", true));
-    for (const s of [1, -1]) {
-        const a = s * 0.14;
-        b.set(P2, 1, 9);
-        yawBox(b, 1.62, 0.22, s * 0.44, a, 0.45, 0.22, 0.28, 0.62, 0.06);
-        b.set(GUN, 0, 9);
-        yawBox(b, 1.62 + Math.cos(a) * 0.62, 0.13, s * 0.44 + Math.sin(a) * 0.62, a, 0.2, 0.13, 0.18, 0.35, 0.06);
+    b.mirrored((s) => b.box(-0.05, 0.5, s * 0.63, 0.5, 0.36, 0.1));
+    if (heavy) {
+        // thigh: a deep plated block with a faceted front slab and a side skirt plate
+        b.set(P1, 1, 7);
+        b.loft([
+            [-0.4, hsec(-0.55, 0.0, 0.6, 0.42, 0.56, 0.46, 0.16)],
+            [0.8, hsec(-0.85, 0.05, 0.95, tw - 0.16, tw, tw - 0.14, 0.22)],
+            [3.0, hsec(-0.8, 0.05, 0.9, tw - 0.18, tw - 0.04, tw - 0.16, 0.2)],
+            [L1 - 0.7, hsec(-0.55, 0.0, 0.6, 0.44, 0.56, 0.46, 0.16)],
+            [L1 - 0.15, hsec(-0.4, 0.0, 0.45, 0.34, 0.44, 0.34, 0.1)],
+        ], [2]);
+        b.set(P2, 1, 7);
+        b.hull([[0.35, 0.9], [L1 - 1.25, 0.72], [L1 - 0.85, 1.0], [2.2, 1.34], [0.8, 1.3]], 0.62, 0.42);
     }
-    b.set(P2, 1, 9);
-    yawBox(b, -1.3, 0.2, 0, Math.PI, 0.3, 0.2, 0.3, 0.55, 0.06);
+    else {
+        // thigh: a slim box beam, an armour shell over its upper half
+        b.set(P2, 1, 7);
+        b.loft([
+            [-0.3, hsec(-0.42, 0.0, 0.46, 0.3, 0.4, 0.32, 0.12)],
+            [0.7, hsec(-0.55, 0.0, 0.58, tw - 0.14, tw - 0.04, tw - 0.14, 0.14)],
+            [L1 - 0.8, hsec(-0.4, 0.0, 0.42, 0.3, 0.38, 0.3, 0.1)],
+            [L1 - 0.15, hsec(-0.32, 0.0, 0.34, 0.26, 0.34, 0.26, 0.08)],
+        ], [2]);
+        b.set(P1, 1, 7);
+        b.hull([[0.2, 0.5], [2.9, 0.38], [3.3, 0.62], [2.6, 0.84], [0.5, 0.92]], tw, tw - 0.16);
+    }
+    const kr = heavy ? 0.66 : 0.54, kw = heavy ? 0.68 : 0.5;
+    b.set(STEEL, 0, 7);
+    b.cyl(L1, 0, -kw, kr, kr, kw * 2, 10, "z", true);
+    b.set(DARK, 0, 7);
+    b.cyl(L1, 0, -kw - 0.12, 0.3, 0.3, kw * 2 + 0.24, 6, "z", true);
+    // shin: clevis discs round the knee
+    b.set(DARK, 0, 8);
+    b.mirrored((s) => b.cyl(0, 0, s > 0 ? kw : -kw - 0.1, kr - 0.12, kr - 0.12, 0.1, 8, "z", true));
+    if (heavy) {
+        // a thick greave flaring into a cuff over the ankle, an angular knee cap
+        b.set(P2, 1, 8);
+        b.loft([
+            [-0.1, hsec(-0.5, 0.0, 0.55, 0.4, 0.52, 0.42, 0.14)],
+            [0.9, hsec(-0.85, 0.0, 0.7, sw - 0.14, sw, sw - 0.14, 0.2)],
+            [2.3, hsec(-0.68, 0.0, 0.6, sw - 0.18, sw - 0.06, sw - 0.18, 0.18)],
+            [L2 - 1.45, hsec(-0.66, 0.0, 0.62, sw - 0.12, sw + 0.02, sw - 0.12, 0.16)],
+            [L2 - 1.2, hsec(-0.42, 0.0, 0.42, 0.34, 0.42, 0.34, 0.1)],
+        ], [2]);
+        b.set(P1, 1, 8);
+        b.hull([[-0.72, 0.45], [1.3, 0.66], [1.75, 0.98], [0.3, 1.28], [-0.62, 1.12]], 0.62, 0.42); // knee cap
+        b.hull([[1.75, 0.54], [L2 - 1.5, 0.56], [L2 - 1.65, 0.86], [1.95, 0.94]], 0.5, 0.38); // greave
+    }
+    else {
+        // a slim beam down to a bare strut, a long blade guard reaching above the knee
+        b.set(P2, 1, 8);
+        b.loft([
+            [-0.1, hsec(-0.4, 0.0, 0.44, 0.3, 0.38, 0.3, 0.1)],
+            [0.8, hsec(-0.58, 0.0, 0.5, sw - 0.12, sw, sw - 0.12, 0.14)],
+            [2.5, hsec(-0.4, 0.0, 0.4, 0.3, 0.38, 0.3, 0.1)],
+            [2.75, hsec(-0.28, 0.0, 0.28, 0.2, 0.26, 0.2, 0.06)],
+        ], [2]);
+        b.set(P1, 1, 8);
+        b.hull([[-1.15, 0.5], [1.7, 0.42], [2.2, 0.62], [0.2, 1.02], [-1.15, 0.74]], 0.44, 0.3); // blade guard
+        b.set(STEEL, 0, 8);
+        b.cyl(2.7, 0, 0, 0.2, 0.2, L2 - 1.2 - 2.7, 6, "x", false); // strut
+    }
+    b.set(STEEL, 0, 8);
+    b.cyl(L2 - 1.25, 0, 0, heavy ? 0.34 : 0.27, heavy ? 0.3 : 0.25, 0.55, 8, "x", false);
+    b.ball(L2 - 0.75, 0, 0, heavy ? 0.44 : 0.38, 0);
+    mechFoot(b, heavy ? 0.82 : 0.68);
     G2(() => {
         // thigh: a ram along the back, plate seams, bolts, a warm vent strip, a hazard band above the knee
+        const tb = heavy ? -0.95 : -0.66;
         b.set(STEEL, 0, 7);
-        rod(b, [0.5, -0.86, 0], [L1 - 1.9, -0.66, 0], 0.15, 6);
+        rod(b, [0.5, tb, 0], [L1 - 1.9, tb + 0.24, 0], heavy ? 0.17 : 0.13, 6);
         b.set(GLASS, 0, 7);
-        rod(b, [L1 - 1.9, -0.66, 0], [L1 - 0.6, -0.42, 0], 0.085, 6);
+        rod(b, [L1 - 1.9, tb + 0.24, 0], [L1 - 0.6, -0.42, 0], heavy ? 0.09 : 0.075, 6);
         b.set(DARK, 0, 7);
-        b.box(0.5, -0.76, 0, 0.16, 0.14, 0.16);
+        b.box(0.5, tb + 0.1, 0, 0.16, 0.14, 0.16);
         b.box(L1 - 0.6, -0.4, 0, 0.13, 0.1, 0.13);
         b.set(HAZARD, 0, 7);
-        b.box(L1 - 1.0, 0.03, 0, 0.07, 0.58, 0.5);
+        b.box(L1 - 1.0, 0.03, 0, 0.07, heavy ? 0.6 : 0.44, heavy ? 0.54 : 0.4);
         b.mirrored((s) => {
             b.set(PANEL, 1, 7);
-            b.box(1.5, 0.05, s * 0.615, 0.025, 0.5, 0.012);
+            b.box(1.6, 0.05, s * (tw - 0.015), 0.025, heavy ? 0.6 : 0.36, 0.012);
             b.set(GUN, 0, 7);
-            bolts(b, [0.4, 0.5, s * 0.62], [2.5, 0.46, s * 0.585], 5, [0, 0.2, s], 0.05);
+            bolts(b, [0.5, 0.5, s * (tw + 0.005)], [2.6, 0.46, s * (tw - 0.03)], 5, [0, 0.2, s], 0.05);
             b.set(AMBER, 4, 7);
-            b.box(2.2, -0.3, s * 0.555, 0.5, 0.045, 0.02);
+            b.box(2.2, -0.3, s * (tw - 0.07), 0.5, 0.045, 0.02);
             b.set(DARK, 0, 7);
-            rod(b, [0.3, -0.42, s * 0.58], [L1 - 0.6, -0.28, s * 0.42], 0.04, 3);
+            rod(b, [0.3, -0.42, s * (tw - 0.08)], [L1 - 0.6, -0.28, s * 0.42], 0.04, 3);
         });
         b.set(GUN, 0, 7);
-        bolts(b, [0.8, 1.1, 0.25], [L1 - 1.4, 0.66, 0.25], 4, [0.15, 1, 0], 0.045);
-        bolts(b, [0.8, 1.1, -0.25], [L1 - 1.4, 0.66, -0.25], 4, [0.15, 1, 0], 0.045);
-        // shin: a ram down the calf, seams, bolts, a hazard band at the ankle, a lit strip on the greave
-        b.set(STEEL, 0, 8);
-        rod(b, [0.7, -0.86, 0], [2.3, -0.66, 0], 0.13, 6);
-        b.set(GLASS, 0, 8);
-        rod(b, [2.3, -0.66, 0], [L2 - 0.95, -0.36, 0], 0.075, 6);
-        b.set(DARK, 0, 8);
-        b.box(0.7, -0.78, 0, 0.14, 0.12, 0.14);
-        b.set(HAZARD, 0, 8);
-        b.cyl(L2 - 1.05, 0, 0, 0.42, 0.4, 0.12, 8, "x", false);
+        if (heavy) {
+            bolts(b, [0.95, 1.31, 0.25], [2.1, 1.345, 0.25], 3, [0, 1, 0], 0.045);
+            bolts(b, [0.95, 1.31, -0.25], [2.1, 1.345, -0.25], 3, [0, 1, 0], 0.045);
+        }
+        // shin: rams down to the ankle (the foot's own rams carry on from the yoke), bolts, a hazard cuff, a lit strip
         b.mirrored((s) => {
-            b.set(PANEL, 1, 8);
-            b.box(1.5, -0.05, s * 0.545, 0.025, 0.42, 0.012);
+            const z = s * (heavy ? 0.5 : 0.36);
+            b.set(STEEL, 0, 8);
+            rod(b, [heavy ? 1.5 : 1.5, heavy ? -0.72 : -0.5, z], [L2 - 1.5, -0.45, z * 0.9], heavy ? 0.12 : 0.1, 5);
+            b.set(GLASS, 0, 8);
+            rod(b, [L2 - 1.5, -0.45, z * 0.9], [L2 - 0.75, -0.2, z * 0.7], 0.055, 4);
             b.set(GUN, 0, 8);
-            bolts(b, [0.5, -0.3, s * 0.555], [2.2, -0.26, s * 0.47], 4, [0, -0.2, s], 0.045);
+            bolts(b, [0.5, -0.3, s * (sw - 0.01)], [2.2, -0.26, s * (sw - 0.07)], 4, [0, -0.2, s], 0.045);
             b.set([1, 1, 1], 2, 8);
-            b.box(2.1, 0.66, s * 0.36, 0.5, 0.03, 0.02);
+            b.box(heavy ? 2.25 : 1.0, heavy ? 0.74 : 0.7, s * (heavy ? 0.36 : 0.3), 0.45, 0.03, 0.02);
             b.set(GUN, 0, 8);
-            for (let i = 0; i < 6; i++) {
-                const a = (i / 6) * Math.PI * 2;
-                b.box(Math.cos(a) * 0.36, Math.sin(a) * 0.36, s * 0.75, 0.05, 0.05, 0.02);
+            for (let i = 0; i < 4; i++) {
+                const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+                b.box(Math.cos(a) * (kr - 0.3), Math.sin(a) * (kr - 0.3), s * (kw + 0.1), 0.05, 0.05, 0.02);
             }
         });
-        // foot: toe knuckles, a hazard edge on the instep, bolts
-        b.set(STEEL, 0, 9);
-        for (const s of [1, -1])
-            b.ball(1.2, 0.42, s * 0.42, 0.2, 0);
-        b.set(HAZARD, 0, 9);
-        b.box(0.18, 0.44, 0, 1.04, 0.03, 0.63);
-        b.set(GUN, 0, 9);
-        bolts(b, [-0.5, 0.74, 0], [0.2, 0.77, 0], 3, [0, 1, 0], 0.05);
+        b.set(HAZARD, 0, 8);
+        b.cyl(L2 - 1.1, 0, 0, heavy ? 0.36 : 0.3, heavy ? 0.35 : 0.29, 0.12, 8, "x", false);
     });
     return b.build([0, 0, 0], 0, 0, 0.9);
 }
+// [mech redesign: legs end]
 function striderLeg() {
     const b = new MeshBuilder();
     b.grit = exports.GRIT;
@@ -1840,37 +2121,30 @@ function striderLeg() {
     b.hull([[-0.2, 0.78], [1.6, 0.95], [1.9, 1.25], [0.2, 1.35]], 0.76, 0.64); // knee guard
     b.set(STEEL, 0, 8);
     b.ball(L2 - 0.6, 0, 0, 0.58, 0);
-    // sole (designer 30 Nov: booted feet, no toes): one armoured boot, +x the toe. A thick sole plate on a heel block and
-    // a forefoot tread (underside at the foot point, y 0), the toe swept up; an armoured upper wrapping the ankle, sloping
-    // down the instep to a steel toe cap; the ankle socket on top
+    // sole (designer 30 Nov: a mechanical foot to the reference sheets, no claws): an assembly of hard parts, +x the toe,
+    // underside at the foot point (y 0). A forefoot block on a thick sole, a hinged wedge toe plate ahead of it, a heel
+    // block with a spur behind, an open arch between them bridged by the ankle chassis; the ankle trunnion sits exposed
+    // between two clevis cheeks (the shin's ball lands in it)
     b.set(DARK, 0, 9);
-    b.loft([
-        [-1.85, [[0.14, 0.74], [0.24, 0.8], [0.46, 0.8]]],
-        [-1.55, [[0.14, 0.96], [0.24, 1.02], [0.46, 1.02]]],
-        [0.5, [[0.14, 1.14], [0.24, 1.2], [0.46, 1.2]]],
-        [1.9, [[0.14, 1.14], [0.24, 1.2], [0.46, 1.2]]],
-        [2.5, [[0.2, 0.94], [0.3, 1.0], [0.46, 1.0]]],
-        [2.85, [[0.32, 0.56], [0.38, 0.62], [0.46, 0.62]]],
-    ], [0]);
-    b.set(RUBBER, 0, 9);
-    b.box(-1.17, 0.1, 0, 0.56, 0.1, 0.88); // heel block
-    b.hull([[0.0, 0], [2.0, 0], [2.42, 0.22], [0.0, 0.22]], 1.06, 1.06); // forefoot tread, chamfered up under the toe
+    b.hull([[0.35, 0], [2.1, 0], [2.1, 0.3], [0.35, 0.3]], 1.44, 1.5); // forefoot sole
+    b.hull([[-2.1, 0], [-0.55, 0], [-0.55, 0.24], [-2.1, 0.24]], 1.26, 1.3); // heel sole
+    b.hull([[2.2, 0], [2.72, 0], [2.86, 0.16], [2.2, 0.16]], 1.42, 1.42); // toe sole
+    b.box(-0.05, 0.38, 0, 0.9, 0.12, 0.9); // ankle chassis over the arch
     b.set(P1, 1, 9);
-    b.loft([
-        [-1.6, [[0.4, 0.78], [0.75, 0.78], [0.95, 0.52]]],
-        [-0.95, [[0.4, 1.05], [1.0, 1.05], [1.3, 0.72]]],
-        [0.75, [[0.4, 1.05], [1.0, 1.05], [1.3, 0.72]]],
-        [1.5, [[0.4, 1.08], [0.72, 1.04], [0.9, 0.7]]],
-        [2.3, [[0.4, 0.92], [0.6, 0.85], [0.7, 0.55]]],
-        [2.7, [[0.4, 0.6], [0.5, 0.55], [0.54, 0.35]]],
-    ], [1]);
+    b.hull([[0.62, 0.28], [1.95, 0.28], [1.95, 0.72], [1.55, 1.12], [0.62, 1.3]], 1.42, 1.15); // forefoot block
+    b.hull([[-2.2, 0.2], [-0.6, 0.2], [-0.6, 0.72], [-1.1, 1.15], [-1.75, 1.15], [-2.2, 0.6]], 1.26, 1.12); // heel block
+    b.set(P2, 1, 9);
+    b.hull([[2.22, 0.12], [2.86, 0.12], [2.86, 0.3], [2.4, 0.72], [2.22, 0.66]], 1.38, 1.15); // hinged toe plate
     b.set(STEEL, 0, 9);
-    b.loft([
-        [1.75, [[0.42, 1.14], [0.7, 1.1], [0.9, 0.74]]],
-        [2.3, [[0.42, 0.97], [0.64, 0.9], [0.75, 0.6]]],
-        [2.78, [[0.42, 0.6], [0.52, 0.56], [0.58, 0.36]]],
-    ], [1]); // toe cap
-    b.cyl(0, 1.22, 0, 0.68, 0.6, 0.3, 8, "y", true, Math.PI / 8); // ankle socket
+    b.cyl(2.08, 0.36, -1.46, 0.2, 0.2, 2.92, 8, "z", true); // toe hinge
+    b.hull([[-2.45, 0], [-2.12, 0], [-2.12, 0.56], [-2.28, 0.56]], 0.55, 0.45); // heel spur
+    b.cyl(0, 0.85, -0.74, 0.5, 0.5, 1.48, 10, "z", false); // ankle trunnion
+    b.mirrored((s) => {
+        b.set(P3, 1, 9);
+        b.hull([[-0.75, 0.45], [0.72, 0.45], [0.52, 1.42], [-0.52, 1.42]], 0.12, 0.12, s * 0.86); // clevis cheek
+        b.set(STEEL, 0, 9);
+        b.cyl(0, 0.85, s * 0.9, 0.4, 0.32, s * 0.24, 8, "z", true); // trunnion cap
+    });
     G2(() => {
         // thigh: a big ram along its underside, armour plate seams, bolt rows, a warm vent and a hazard band at the knee
         b.set(STEEL, 0, 7);
@@ -1915,27 +2189,54 @@ function striderLeg() {
         });
         b.set(P3, 1, 8);
         b.cyl(L2 - 1.0, 0, 0, 0.62, 0.7, 0.5, 8, "x", false); // ankle cowl
-        // boot: instep armour ridges, a heel counter, sole cleats, ankle pins, a hazard band and bolts on each flank
-        b.set(P2, 1, 9);
-        for (const x of [0.86, 1.2]) {
-            const y = 1.3 - (x - 0.75) * 0.533;
-            b.hull([[x, y - 0.1], [x + 0.24, y - 0.2], [x + 0.2, y - 0.02], [x + 0.04, y + 0.1]], 0.84, 0.76);
-        }
-        b.set(P3, 1, 9);
-        b.hull([[-1.72, 0.44], [-1.5, 0.44], [-1.3, 1.0], [-1.6, 0.86]], 0.62, 0.5); // heel counter
-        b.cyl(0, 1.15, 0, 0.8, 0.74, 0.2, 8, "y", false, Math.PI / 8); // ankle cuff
-        b.set(GUN, 0, 9);
-        b.box(2.62, 0.5, 0, 0.2, 0.13, 0.3); // toe bumper
-        b.mirrored((s) => {
-            b.set(GUN, 0, 9);
-            for (const [x, hw] of [[-1.05, 1.064], [-0.45, 1.117], [0.7, 1.2], [1.25, 1.2], [1.8, 1.2]])
-                b.box(x, 0.2, s * (hw + 0.02), 0.13, 0.2, 0.07); // cleats
-            for (const x of [-0.72, -0.46, 0.46, 0.72])
-                b.box(x, 0.84, s * 1.05, 0.05, 0.05, 0.025);
+        // foot: an A-frame of short rams from the forefoot and heel blocks up to the cheeks, hinge and trunnion pins, a
+        // layered glacis plate, tread lugs on the sole edges, X-brace panels, bolts and a caution stripe on the toe
+        const ram = (x0, y0, x1, y1, z) => {
+            const len = Math.hypot(x1 - x0, y1 - y0), from = b.mark();
             b.set(STEEL, 0, 9);
-            b.cyl(0, 0.8, s * 1.0, 0.27, 0.22, s * 0.14, 8, "z", true); // ankle pin boss
-            b.set(HAZARD, 0, 9);
-            b.box(-0.1, 0.53, s * 1.05, 0.78, 0.045, 0.02);
+            b.cyl(x0, y0, z, 0.13, 0.13, len * 0.55, 6, "x", true);
+            b.set(GLASS, 0, 9);
+            b.cyl(x0 + len * 0.55, y0, z, 0.07, 0.07, len * 0.45, 6, "x", false);
+            b.rotZ(from, Math.atan2(y1 - y0, x1 - x0), x0, y0);
+            b.set(DARK, 0, 9);
+            b.box(x0, y0 + 0.04, z, 0.13, 0.1, 0.13);
+            b.box(x1, y1 - 0.02, z - Math.sign(z) * 0.02, 0.11, 0.11, 0.14);
+        };
+        const xBrace = (cx, cz, hx, hz, yf) => {
+            b.set(PANEL, 1, 9);
+            for (const sx of [-1, 1])
+                for (const sz of [-1, 1]) {
+                    const l = Math.hypot(hx, hz), px = (-sz * hz / l) * 0.05, pz = (sx * hx / l) * 0.05;
+                    const P = (f, k) => { const x = cx + sx * hx * f + k * px; return [x, yf(x) + 0.012, cz + sz * hz * f + k * pz]; };
+                    b.quad(P(0.2, -1), P(0.2, 1), P(1, 1), P(1, -1), [cx, yf(cx) - 1, cz]);
+                }
+            b.set(GUN, 0, 9);
+            b.box(cx, yf(cx) + 0.01, cz, 0.07, 0.04, 0.07);
+        };
+        const instep = (x) => 1.3 - (x - 0.62) * (0.18 / 0.93);
+        xBrace(1.085, 0, 0.33, 0.7, instep);
+        xBrace(-1.425, 0, 0.24, 0.72, () => 1.15);
+        b.set(P2, 1, 9);
+        b.hull([[1.5, 1.08], [1.98, 0.6], [2.06, 0.66], [1.6, 1.19]], 1.0, 1.0); // glacis plate over the forefoot block's nose
+        b.set(GUN, 0, 9);
+        b.cyl(-2.2, 0.64, -0.62, 0.15, 0.15, 1.24, 8, "z", true); // heel spur hinge
+        b.set(HAZARD, 0, 9);
+        b.box(2.86, 0.22, 0, 0.02, 0.05, 1.0);
+        b.mirrored((s) => {
+            ram(1.25, 1.13, 0.4, 1.5, s * 1.08);
+            ram(-1.25, 1.1, -0.4, 1.5, s * 1.08);
+            b.set(GUN, 0, 9);
+            b.cyl(0, 0.85, s * 1.1, 0.15, 0.15, s * 0.1, 6, "z", true); // trunnion pin
+            b.cyl(2.08, 0.36, s * 1.4, 0.1, 0.1, s * 0.16, 6, "z", true); // toe hinge pin
+            bolts(b, [-0.64, 0.56, s * 0.98], [-0.48, 0.56, s * 0.98], 1, [0, 0, s], 0.05);
+            bolts(b, [0.46, 0.56, s * 0.98], [0.62, 0.56, s * 0.98], 1, [0, 0, s], 0.05);
+            bolts(b, [0.7, instep(0.7), s * 0.98], [1.5, instep(1.5), s * 0.98], 3, [0.19, 1, 0], 0.05);
+            bolts(b, [-1.7, 1.15, s * 0.95], [-1.15, 1.15, s * 0.95], 2, [0, 1, 0], 0.05);
+            b.set(RUBBER, 0, 9);
+            for (const x of [0.58, 1.02, 1.46, 1.9])
+                b.box(x, 0.15, s * 1.545, 0.15, 0.15, 0.085); // forefoot tread lugs
+            for (const x of [-1.75, -1.3, -0.85])
+                b.box(x, 0.13, s * 1.35, 0.15, 0.13, 0.085); // heel tread lugs
         });
     });
     // designer 20 Nov: the leg is drawn WALKER.legScale times larger (twice as tall); pre-shrink its cross-sections (the
@@ -5154,8 +5455,22 @@ function g2Strider(b) {
         b.set(DARK, 0);
         for (let i = 0; i < 3; i++)
             b.cyl(3.6, 9.05, s * (1.3 + i * 0.32), 0.12, 0.12, 0.5, 5, "x", false);
-        // head module: headlamps by the vision slit, side plates and glow, an aerial
-        lampX(b, 8.55, 5.25, s * 1.15, 0.16);
+        // head module: an armoured vision block each side under the vision slit (designer 30 Nov: window slots, were round
+        // lamps), side plates and glow, an aerial. The slot: a lit pane set back in a chamfered frame (sill, end posts, two
+        // mullions), a visor hood over it
+        {
+            const zc = s * 0.88;
+            b.set(LAMP, 4);
+            b.quad([8.54, 5.17, zc - 0.43], [8.54, 5.17, zc + 0.43], [8.54, 5.33, zc + 0.43], [8.54, 5.33, zc - 0.43], [8, 5.25, zc]);
+            b.set(GUN, 0);
+            b.hull([[8.48, 5.08], [8.57, 5.1], [8.61, 5.15], [8.61, 5.18], [8.48, 5.18]], 0.5, 0.5, zc); // sill
+            for (const o of [-0.455, 0.455])
+                b.box(8.55, 5.25, zc + o, 0.05, 0.08, 0.035); // end posts
+            for (const o of [-0.14, 0.14])
+                b.box(8.545, 5.25, zc + o, 0.035, 0.08, 0.025); // mullions
+            b.set(P3, 1);
+            b.hull([[8.48, 5.32], [8.6, 5.32], [8.74, 5.36], [8.74, 5.4], [8.48, 5.48]], 0.54, 0.5, zc); // visor hood
+        }
         b.set(P1, 1);
         panel(b, qz(s * 2.03, 5.6, 7.3, 4.6, 5.6, s), 0.07, 0.12);
         b.set([1, 1, 1], 2);
@@ -8419,6 +8734,7 @@ function buildKindRaw(k) {
         case "bgun2": return bunkerGun(2);
         case "sleg": return striderLeg();
         case "mleg": return mechLeg();
+        case "mlegb": return mechLeg(false); // designer 30 Nov: the gun platform mech's leg
         case "flpod": return flPod();
         case "flrocket": return flRocket();
         case "flcrate": return flCrate();
@@ -8426,6 +8742,7 @@ function buildKindRaw(k) {
         case "fldropwall": return flDropWall();
         case "fldropbase": return flDropBase();
         case "mech": return mech();
+        case "mechb": return mechB(); // designer 30 Nov: the mech's second design (the walking gun platform)
         case "gunship": return gunship();
         case "barracks": return barracks();
         case "armoury": return armoury();
@@ -9278,6 +9595,7 @@ exports.MUZZLES = {
     uplink: [{ pts: [[-10.6, 10, 0]], turret: false }], massdriver: [{ pts: [[9.6, 7.4, 0]], turret: false }], depot: [{ pts: [[0, 4, 0]], turret: false }],
     sleg: [], // W1: a Strider leg (never fires)
     mleg: [], // Frontline: a mech leg
+    mechb: [{ pts: [[3.6, 7.4, 2.45], [3.6, 7.4, 2.75]], turret: false }, { pts: [[1.05, 10.05, 2.3], [1.05, 10.55, -2.3], [1.05, 10.05, -1.95], [1.05, 10.55, 2.65]], turret: false }, { pts: [[3.1, 7.45, -2.6]], turret: false }], mlegb: [], // designer 30 Nov: the gun platform mech (the same points as mech)
     flpod: [], flcrate: [], fldrop: [], fldropwall: [], fldropbase: [], flrocket: [], // Frontline: the call-down pod, its containers, the vehicle drop crate
     bgun0: [{ pts: [[4.6, 4.3, 0]], turret: true }], bgun1: [{ pts: [[4.2, 4.4, 2.2]], turret: true }], bgun2: [{ pts: [[3.6, 4.6, -2.2]], turret: true }],
     node: [{ pts: [[4.8, 9.3, 0.5], [4.8, 9.3, -0.5]], turret: true }], bunker: [{ pts: [[4.6, 4.3, 0]], turret: true }, { pts: [[4.2, 4.4, 2.2]], turret: true }, { pts: [[3.6, 4.77, -2.2], [3.6, 4.43, -2.2]], turret: true }], wall: [{ pts: [[0, 2.6, 0]], turret: false }],
@@ -9311,7 +9629,7 @@ exports.COCKPITS = {
     structure: { driver: null }, tower: { driver: null }, mast: { driver: null },
     silo: { driver: null }, extractor: { driver: null }, gastank: { driver: null }, battery: { driver: null }, reactor: { driver: null },
     core: { driver: null }, factory: { driver: null }, pad: { driver: null }, dome: { driver: null }, bay: { driver: null },
-    node: { driver: null }, bunker: { driver: null }, wall: { driver: null }, bgun0: { driver: null }, bgun1: { driver: null }, bgun2: { driver: null }, sleg: { driver: null }, mleg: { driver: null }, flpod: { driver: null }, flrocket: { driver: null }, flcrate: { driver: null },
+    node: { driver: null }, bunker: { driver: null }, wall: { driver: null }, bgun0: { driver: null }, bgun1: { driver: null }, bgun2: { driver: null }, sleg: { driver: null }, mleg: { driver: null }, mlegb: { driver: null }, flpod: { driver: null }, flrocket: { driver: null }, flcrate: { driver: null },
     barracks: { driver: null }, armoury: { driver: null }, techlab: { driver: null }, refinery: { driver: null }, uplink: { driver: null }, massdriver: { driver: null }, depot: { driver: null },
     carrier: { driver: [0.15, 2.9 + CUPOLA_H / 2, 0] }, // C8: roof cupola at the data's driver zone
     dropship: { driver: [2.8, 1.7, 0] },

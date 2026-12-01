@@ -6204,7 +6204,7 @@ function assemble(now, frameDt) {
             continue; // true first person: the player's own body is not drawn
         if (radarBlips.has(eb.id))
             continue; // C7b item 4: a radar-only contact is a blip (stealthFrame), not a model
-        const kind = flTitanIds.size && flTitanIds.has(eb.id) ? "titan" : kindOfType[t]; // designer 29 Nov: the Titan (a Strider)
+        const kind = flTitanIds.size && flTitanIds.has(eb.id) ? "titan" : kindOfType[t] === "mech" && eb.team === 1 ? "mechb" : kindOfType[t]; // designer 29 Nov: the Titan (a Strider); 30 Nov: the Hegemony's mech is the walking gun platform
         if (kind === "gunship") { // Frontline: the wing engines tilt from aft (cruise) to straight down (hover) as it slows; the plumes follow
             const sf = Math.min(1, Math.hypot(vx, vz) / ((cd.tSpeed[t] || 80) * 0.6)), want = (Math.PI / 2) * (1 - sf);
             let th = gsTilt.get(eb.id) ?? want;
@@ -6401,7 +6401,7 @@ function assemble(now, frameDt) {
             continue; // designer 22 Nov: a dropped vehicle stays hidden in its crate until the walls fall (a tank's gun poked out through the side)
         putInst(kb.a, kb.n * render_ts_1.INST_FLOATS, x, y + liftY, z, yaw, shown, (empty || faint ? 2 : unitTeamIndex(eb)) + (selected.has(eb.id) || eb.id === selBuilding ? 10 : 0), phase, scale, walk, walkAmp, recoil);
         if (gaitG) { // W1: the four legs, hip (on the tilted hull) to the planted / swinging sole (render.ts walkerLeg IK)
-            const W = gaitG.W, lb = kindBuf.get(W.biped ? "mleg" : "sleg"), team = (empty || faint ? 2 : unitTeamIndex(eb)) + (selected.has(eb.id) ? 10 : 0);
+            const W = gaitG.W, lb = kindBuf.get(W.biped ? (kind === "mechb" ? "mlegb" : "mleg") : "sleg"), team = (empty || faint ? 2 : unitTeamIndex(eb)) + (selected.has(eb.id) ? 10 : 0);
             const NL = W.hips.length;
             lb.a = grow(lb.a, (lb.n + NL) * render_ts_1.INST_FLOATS);
             for (let i = 0; i < NL; i++) {
@@ -14170,6 +14170,7 @@ G.__ironfall = {
     flTestObj(i, team, extra) { send({ t: "flTestObj", i, team, ...(extra ?? {}) }); },
     flTestGrade(team, type, g) { send({ t: "flTestGrade", team, type, g }); },
     flTestCredits(n) { send({ t: "flTestCredits", n }); },
+    flTestSpawn(type, team, dx, dz) { send({ t: "flTestSpawn", type, team, dx, dz }); },
     flTestDrive(type, titan = false) { send({ t: "flTestDrive", type, titan }); },
     sndStats() { return { fam: snd.lastFamily, fires: snd.fireCount ?? null, samples: snd.weaponSamplesPlayed }; },
     upStats() { return { ...upStats, vg: [...flVgAll] }; },
