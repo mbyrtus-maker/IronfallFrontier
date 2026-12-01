@@ -4714,7 +4714,7 @@ const ksSec = (xle, xte, y, z, th) => { const xm = xle + (xte - xle) * 0.4; retu
 const ksFin = (s, o) => { const zb = s * (KS_NZ + 0.02 + o * 0.05), zt = s * (KS_NZ + 0.52 + o * 0.02); return [[-4.4, 1.2, zb], [-2.6, 1.2, zb], [-3.75, 2.7, zt], [-4.75, 2.7, zt]]; };
 /**
  * Frontline: the Kestrel, an air-superiority and recon VTOL jet. A needle-nosed fuselage with a single-seat bubble
- * canopy and a dorsal spine, a recon ball under the chin, a cannon in a blister on the right of the nose, two engine
+ * canopy and a dorsal spine, a faired recon sensor under the chin, a cannon in a blister on the right of the nose, two engine
  * nacelles with ramp intakes and lit nozzles hugging the fuselage, a cranked delta wing running out to missile rails
  * (an outer missile on each tip rail, an inner one on a pylon), and twin canted fins on the nacelles.
  */
@@ -4801,17 +4801,16 @@ function kestrel() {
             b.disc(x, 0.125, nz, 0.08, 6, "y", -1);
         }
     });
-    // recon ball under the chin: a collar, the ball, a hooded main lens and a small second eye
-    b.set(STEEL, 0);
-    b.cyl(4.0, 0.52, 0, 0.27, 0.22, 0.14, 8, "y", false);
-    b.set(GUN, 0);
-    b.ball(4.0, 0.4, 0, 0.3, 1);
+    // recon sensor (designer 1 Dec: sleeker, faired into the hull): a long shallow chin fairing in the hull colour,
+    // a raked dark window at its nose with a slim lens strip and a small second eye
+    b.set(P1);
+    b.hull([[2.9, 0.7], [3.4, 0.58], [4.1, 0.54], [4.55, 0.57], [4.8, 0.68], [3.4, 0.72], [4.6, 0.72]], 0.15, 0.22, 0);
     b.set(DARK, 0);
-    b.cyl(4.2, 0.38, 0, 0.19, 0.17, 0.14, 8, "x", false);
+    b.quad([4.55, 0.575, -0.12], [4.55, 0.575, 0.12], [4.79, 0.675, 0.1], [4.79, 0.675, -0.1], [0.4, -1, 0]);
     b.set(KS_LENS, 4);
-    b.disc(4.33, 0.38, 0, 0.165, 8, "x", 1);
+    b.quad([4.6, 0.59, -0.08], [4.6, 0.59, 0.08], [4.7, 0.633, 0.07], [4.7, 0.633, -0.07], [0.4, -1, 0]);
     b.set([1.0, 0.8, 0.55], 4);
-    b.disc(4.34, 0.38, 0, 0.07, 6, "x", 1);
+    b.quad([4.72, 0.642, 0.03], [4.72, 0.642, 0.07], [4.76, 0.659, 0.065], [4.76, 0.659, 0.025], [0.4, -1, 0]);
     // nose cannon in a blister on the right side (tip at KS_GUN)
     b.set(P3);
     b.hull([[2.2, 0.72], [2.5, 0.62], [3.5, 0.64], [3.7, 0.78], [3.5, 0.92], [2.5, 0.94]], 0.11, 0.09, KS_GUN[2] - 0.02);
