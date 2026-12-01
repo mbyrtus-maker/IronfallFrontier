@@ -303,6 +303,9 @@ function compileData(data, planetId) {
     const G0 = c.standardGravity;
     const gravityG = planet?.gravity ?? 1;
     const gravity = gravityG * G0;
+    // designer 30 Nov ("the artillery is all over the place on low gravity maps"): shells and other ballistic rounds
+    // fall at no less than shellGravityMinG standard g, so on Pale or Brume a lob is not a minute-long float
+    const shellGravity = Math.max(gravity, G0 * (typeof c.shellGravityMinG === "number" ? c.shellGravityMinG : 1));
     const dt = 1 / c.tickRate;
     const matrix = new Float64Array(exports.DAMAGE_TYPES.length * exports.N_AC);
     for (let d = 0; d < exports.DAMAGE_TYPES.length; d++) {
@@ -483,7 +486,7 @@ function compileData(data, planetId) {
                 warnings.push(`${p}: ballistic weapon has projectileSpeed ${w.projectileSpeed}; ignored (muzzle speed is derived from range and gravity)`);
             const v = Math.sqrt(w.range * G0);
             wSpeed[i] = v;
-            wRange[i] = (v * v) / gravity;
+            wRange[i] = (v * v) / shellGravity; // (designer 30 Nov: the shell gravity, so low gravity is not 4x the range)
         }
         else {
             if (w.projectileSpeed === undefined)
@@ -1184,7 +1187,7 @@ function compileData(data, planetId) {
         warnings.push("rule off: energy weapons cost gas (weapons gasPerShot): no gas economy (constants.production / economy.startingStock missing)");
     }
     return {
-        constants: c, raw: data, fingerprint, planetId, dt, gravity, gravityG, airless: planet?.atmosphere === "none", aircraftAllowed: getPath(raw, `atmosphereRules.${planet?.atmosphere}.aircraftAllowed`) !== false, fogVisualRange, warnings, matrix,
+        constants: c, raw: data, fingerprint, planetId, dt, gravity, shellGravity, gravityG, airless: planet?.atmosphere === "none", aircraftAllowed: getPath(raw, `atmosphereRules.${planet?.atmosphere}.aircraftAllowed`) !== false, fogVisualRange, warnings, matrix,
         weaponIds, wTraverse, wTravCos, wTravSin, wAcqTicks, wChargeTicks, wHeatPerShot, wHeatDrain, wLockTicks, wAiMask, wDamage, wPeriod, wGas, wSps, wRange, wSpeed, wBallistic, wCanHitAir, wCanHitGround, wSkip, wDamageType, wMelee, wRam, wSplash, wDispersion, wMinRange, wAmmo, wHoming, wSalvo, tBoostMul, tBoostDrain, tBoostFill, tBoostMin, tHover, tAccel, tDrag, tJump, tCrewArmoured, tWalk, tWalkAccel, tWalkBrake, tWalkCosInPlace, tWalkReverse, tMove, hover, rearmTicks: typeof getPath(raw, "aircraftRearmSeconds") === "number" ? Math.max(1, Math.round(getPath(raw, "aircraftRearmSeconds") * c.tickRate)) : 0,
         typeIds, unitCount: nu, tArmour, tHp, tShield, tSpeed, tCosTurn, tSinTurn, tTurnRate, tSignature, tSensor,
         tRadius, tStructure, tAir, tVehicle, tMountCount, tMounts, tMountFixed, tMountSeat, tSeatChoices, tSquadSize,

@@ -9703,7 +9703,7 @@ class Sim {
         }
         const vx = q[S_VX], vy = q[S_VY], vz = q[S_VZ];
         // flight time back down to the aim height (the aim point's ground); terrain may end it earlier
-        const g = d.gravity, sy = q[S_MY], drop = q[S_PY] - sy;
+        const g = d.shellGravity, sy = q[S_MY], drop = q[S_PY] - sy;
         const disc = vy * vy - 2 * g * drop;
         let T = q[S_T];
         if (disc >= 0)
@@ -9772,7 +9772,7 @@ class Sim {
      * where it lands (at most the plain angular error). Unit direction in sc[S_UX..S_UZ], muzzle sc[S_MX..S_MZ].
      */
     shellPitchK(s, w) {
-        const q = this.sc, v = this.d.wSpeed[w], g = this.d.gravity;
+        const q = this.sc, v = this.d.wSpeed[w], g = this.d.shellGravity;
         let h = q[S_MY] - this.y[s];
         if (h < 0)
             h = 0;
@@ -9829,7 +9829,7 @@ class Sim {
             this.scatterArc(s, w, used);
         } // ruling 131: on the ground
         const vx = q[S_VX], vy = q[S_VY], vz = q[S_VZ];
-        const g = d.gravity, drop = q[S_PY] - q[S_MY], disc = vy * vy - 2 * g * drop;
+        const g = d.shellGravity, drop = q[S_PY] - q[S_MY], disc = vy * vy - 2 * g * drop;
         let T = q[S_T];
         if (disc >= 0)
             T = (vy + Math.sqrt(disc)) / g;
@@ -9899,7 +9899,7 @@ class Sim {
         const hd = Math.sqrt(dx * dx + dz * dz);
         if (hd < 1e-6)
             return false;
-        const g = d.gravity, v = d.wSpeed[w], v2 = v * v;
+        const g = d.shellGravity, v = d.wSpeed[w], v2 = v * v;
         const disc = v2 * v2 - g * (g * hd * hd + 2 * dy * v2);
         if (disc < 0)
             return false;
@@ -9921,7 +9921,7 @@ class Sim {
     arcBlocked(s, w) {
         const d = this.d, q = this.sc;
         const x0 = q[S_MX], y0 = q[S_MY], z0 = q[S_MZ];
-        const vx = q[S_VX], vy = q[S_VY], vz = q[S_VZ], T = q[S_T], hg = 0.5 * d.gravity;
+        const vx = q[S_VX], vy = q[S_VY], vz = q[S_VZ], T = q[S_T], hg = 0.5 * d.shellGravity;
         const shooterId = this.eid[s], team = this.team[s];
         for (let k = 0; k < ARC_CHORDS; k++) {
             const t0 = (T * k) / ARC_CHORDS, t1 = (T * (k + 1)) / ARC_CHORDS;
@@ -10406,7 +10406,7 @@ class Sim {
     }
     /** Writes the projectile's position at flight time t into out. */
     projectileAt(i, t, out) {
-        const gy = this.pBallistic[i] ? -0.5 * this.d.gravity * t * t : 0;
+        const gy = this.pBallistic[i] ? -0.5 * this.d.shellGravity * t * t : 0;
         out[0] = this.pX0[i] + this.pVX[i] * t;
         out[1] = this.pY0[i] + this.pVY[i] * t + gy;
         out[2] = this.pZ0[i] + this.pVZ[i] * t;
@@ -10418,7 +10418,7 @@ class Sim {
      * so fast shots cannot tunnel through thin targets.
      */
     updateProjectiles() {
-        const d = this.d, dt = d.dt, q = this.sc, hg = 0.5 * d.gravity, ms = this.mapSize;
+        const d = this.d, dt = d.dt, q = this.sc, hg = 0.5 * d.shellGravity, ms = this.mapSize;
         let i = 0;
         while (i < this.pN) {
             const T = this.pT[i];

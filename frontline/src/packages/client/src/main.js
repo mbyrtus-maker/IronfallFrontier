@@ -6616,9 +6616,9 @@ function assemble(now, frameDt) {
         const ballistic = cd.wBallistic[p.weapon] === 1;
         if (rt < p.launchTick)
             continue;
-        const pos = (0, netsnap_ts_1.projectileAtTick)(p, rt, dt, cd.gravity, ballistic);
+        const pos = (0, netsnap_ts_1.projectileAtTick)(p, rt, dt, cd.shellGravity, ballistic);
         const age = (rt - p.launchTick) * dt;
-        let vx = p.vx, vy = p.vy - (ballistic ? cd.gravity * age : 0), vz = p.vz;
+        let vx = p.vx, vy = p.vy - (ballistic ? cd.shellGravity * age : 0), vz = p.vz;
         const sp = Math.hypot(vx, vy, vz) || 1;
         vx /= sp;
         vy /= sp;
@@ -6726,7 +6726,7 @@ function assemble(now, frameDt) {
         // muzzle (fired at close range or into the ground) used to burst AT THE SHOOTER (an "explosion" at the player's
         // own Dart on the first shots). A gap of more than 1.5 m is flown as a short bolt that bursts at the end.
         {
-            const e = pathEnd(pv.pos, (0, netsnap_ts_1.projectileAtTick)(pv.rec, pv.lastTick + 1, dt, cd.gravity, cd.wBallistic[pv.weapon] === 1), pv.shooter);
+            const e = pathEnd(pv.pos, (0, netsnap_ts_1.projectileAtTick)(pv.rec, pv.lastTick + 1, dt, cd.shellGravity, cd.wBallistic[pv.weapon] === 1), pv.shooter);
             if (Math.hypot(e.p[0] - pv.pos[0], e.p[1] - pv.pos[1], e.p[2] - pv.pos[2]) > 1.5) {
                 tracers.push({ shooter: pv.shooter, weapon: pv.weapon, team: pv.team, sim0: pv.pos, from: pv.pos, to: e.p, age: 0, drawn: true, hit: !e.ground, ground: e.ground, target: 0 });
                 continue;
@@ -6754,7 +6754,7 @@ function assemble(now, frameDt) {
         pendingProj.delete(id);
         if (seenProj.has(id))
             continue;
-        const p = q.p, e = pathEnd([p.x0, p.y0, p.z0], (0, netsnap_ts_1.projectileAtTick)(p, Math.max(q.tick, p.launchTick) + 1, dt, cd.gravity, cd.wBallistic[p.weapon] === 1), p.shooter);
+        const p = q.p, e = pathEnd([p.x0, p.y0, p.z0], (0, netsnap_ts_1.projectileAtTick)(p, Math.max(q.tick, p.launchTick) + 1, dt, cd.shellGravity, cd.wBallistic[p.weapon] === 1), p.shooter);
         tracers.push({ shooter: p.shooter, weapon: p.weapon, team: p.team, sim0: [p.x0, p.y0, p.z0], from: [p.x0, p.y0, p.z0], to: e.p, age: 0, drawn: false, hit: !e.ground, ground: e.ground, target: 0 });
         shortFlights++;
     }
@@ -7557,7 +7557,7 @@ function updateAim(rt) {
             m2 = mountAt(yaw);
         }
         // ruling 131: a shell takes the low arc from the muzzle to the point (the straight line fell far short)
-        return { yaw, pitch: ballistic ? (0, aim_ts_1.arcPitch)(m2, P, speed, cd.gravity) : Math.atan2(P[1] - m2[1], Math.hypot(P[0] - m2[0], P[2] - m2[2])) };
+        return { yaw, pitch: ballistic ? (0, aim_ts_1.arcPitch)(m2, P, speed, cd.shellGravity) : Math.atan2(P[1] - m2[1], Math.hypot(P[0] - m2[0], P[2] - m2[2])) };
     };
     const m = mountAt(camYaw);
     const cands = [];
@@ -7568,7 +7568,7 @@ function updateAim(rt) {
     if (pick) {
         const e = renderedById.get(pick.id);
         const p = [e.x + e.vx * lat, e.cy, e.z + e.vz * lat];
-        const sol = (0, aim_ts_1.leadAim)(m, p, e.vx, e.vz, speed, ballistic, cd.gravity);
+        const sol = (0, aim_ts_1.leadAim)(m, p, e.vx, e.vz, speed, ballistic, cd.shellGravity);
         if (sol) {
             aimPick = pick;
             aimPoint = sol.point;
@@ -7584,7 +7584,7 @@ function updateAim(rt) {
         if (t > 14 && (hit < 0 || t < hit))
             hit = t;
     }
-    const cv = (0, aim_ts_1.convergeAim)(m, eye, d, hit, ballistic ? Math.max(1200, range) : 1200, range, (x, z) => (0, terrain_gen_ts_1.sampleHeight)(hm, x, z), ballistic ? { speed, gravity: cd.gravity } : undefined);
+    const cv = (0, aim_ts_1.convergeAim)(m, eye, d, hit, ballistic ? Math.max(1200, range) : 1200, range, (x, z) => (0, terrain_gen_ts_1.sampleHeight)(hm, x, z), ballistic ? { speed, gravity: cd.shellGravity } : undefined);
     aimPoint = cv.point;
     aimFloored = cv.floored;
     if (!cv.floored)
