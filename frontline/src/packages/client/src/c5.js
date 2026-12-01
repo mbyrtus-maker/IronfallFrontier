@@ -72,6 +72,7 @@ exports.CALL_CODES = {
     "strider-drop": ["D", "D", "D", "L"],
     "lancer-drop": ["D", "D", "D", "R"],
     "carrier-drop": ["D", "D", "L", "D"],
+    "bulwark-drop": ["D", "L", "D", "R", "R"], // designer 1 Dec
     "skimmer-drop": ["D", "D", "L", "U"], // designer 1 Dec
     "kestrel-drop": ["D", "D", "U", "U", "R"], // designer 1 Dec
 };

@@ -34,7 +34,7 @@ exports.WEAPON_FAMILY = {
     "bastion-missile-pod": "missile", "missile-battery-aa": "missile",
     "pilot-mortar": "mortar", "pilot-rail-driver": "kinetic-heavy", "pilot-amr": "kinetic-heavy", "pilot-trooper-rifle": "kinetic-small", // designer 22 Nov: the new Frontline weapons
     "hammer-mortar": "mortar", "strider-siege-gun": "artillery",
-    "flak-gun": "flak", "strider-aa-turret": "flak", "strider-heavy-cannon": "tank-cannon",
+    "flak-gun": "flak", "strider-aa-turret": "flak", "strider-heavy-cannon": "tank-cannon", "bulwark-twin-cannon": "tank-cannon", "bulwark-cupola-gun": "autocannon",
     "gun-tower-autocannon": "turret", "sentry-turret-gun": "turret", "sentry-rocket-pod": "rocket", // ruling 130: the drop pod sentry's rocket pod
     "bunker-hmg": "kinetic-medium", "bunker-autocannon": "autocannon", "bunker-at-launcher": "rocket", // B1 bunker mounts
     "mechanical-arm": "melee", "ramming-plow": "melee",

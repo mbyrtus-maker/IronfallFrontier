@@ -2442,7 +2442,7 @@ function flEconSeen(e) {
         flRenderPicker(); // the armory's buttons follow the credits
     }
 }
-const FL_GRADE_VEHICLES = ["bastion", "lancer", "dart", "skimmer", "hammer", "salvo", "flak", "strider", "mech", "wasp", "kestrel", "gunship", "carrier", "mule"];
+const FL_GRADE_VEHICLES = ["bastion", "bulwark", "lancer", "dart", "skimmer", "hammer", "salvo", "flak", "strider", "mech", "wasp", "kestrel", "gunship", "carrier", "mule"];
 const ROMAN = ["", "I", "II", "III", "IV", "V"];
 function flArmoryHtml() {
     const G = FL?.grades, e = flEconNow;
@@ -4881,7 +4881,7 @@ function prodBuildings() {
 }
 /** Designer 17 Nov: the unit's role, shown next to its name in the production menus (not on screen). */
 const UNIT_ROLE = {
-    dart: "scout", lancer: "light tank", bastion: "heavy tank", hammer: "artillery tank", salvo: "rocket tank", flak: "anti-air tank",
+    dart: "scout", lancer: "light tank", bastion: "heavy tank", bulwark: "super-heavy tank", hammer: "artillery tank", salvo: "rocket tank", flak: "anti-air tank",
     carrier: "troop carrier (APC)", strider: "siege walker", wasp: "gunship", mule: "transport aircraft", skimmer: "hover bike", kestrel: "air-superiority fighter",
     harvester: "ore harvester", hauler: "supply hauler", constructor: "builder", "forward-base-vehicle": "mobile base",
     "trooper-squad": "infantry", "sapper-team": "demolition infantry",

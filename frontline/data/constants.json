@@ -1226,6 +1226,7 @@
       "reinforcements",
       "repair-resupply",
       "tank-drop",
+      "bulwark-drop",
       "gunship-drop",
       "mech-drop",
       "smoke-screen",
@@ -1953,6 +1954,36 @@
             "stats": {
               "speed": 1.12,
               "armour": 0.92
+            }
+          }
+        ],
+        "bulwark": [
+          {
+            "name": "Composite slabs",
+            "blurb": "\u221210% damage taken",
+            "stats": {
+              "armour": 0.9
+            }
+          },
+          {
+            "name": "Tungsten cores",
+            "blurb": "+15% damage to vehicles",
+            "stats": {
+              "vsArmour": 1.15
+            }
+          },
+          {
+            "name": "Autoloader",
+            "blurb": "reload 15% faster",
+            "stats": {
+              "reload": 0.85
+            }
+          },
+          {
+            "name": "Siege shells",
+            "blurb": "+30% damage to structures",
+            "stats": {
+              "vsStructure": 1.3
             }
           }
         ]

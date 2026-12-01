@@ -271,6 +271,36 @@
     "traverseDegPerSecond": 180
   },
   {
+    "id": "bulwark-twin-cannon",
+    "name": "Bulwark twin cannon",
+    "damageType": "explosive",
+    "damage": 700,
+    "shotsPerSecond": 0.55,
+    "range": 360,
+    "projectileSpeed": 640,
+    "ballistic": false,
+    "dispersionDeg": 0.25,
+    "gasPerShot": 0,
+    "class": "vehicle-main",
+    "splashRadius": 7,
+    "canHitAir": false
+  },
+  {
+    "id": "bulwark-cupola-gun",
+    "name": "Bulwark cupola autocannon",
+    "damageType": "kinetic",
+    "damage": 28,
+    "shotsPerSecond": 4,
+    "range": 280,
+    "projectileSpeed": 700,
+    "ballistic": false,
+    "dispersionDeg": 0.2,
+    "gasPerShot": 0,
+    "class": "vehicle-secondary",
+    "canHitAir": true,
+    "traverseDegPerSecond": 180
+  },
+  {
     "id": "bastion-missile-pod",
     "name": "Bastion turret missile pod",
     "damageType": "flak",

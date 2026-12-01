@@ -470,7 +470,7 @@ function cupola(b, x, y, rad, part) {
 }
 exports.KINDS = ["bike", "light", "medium", "artillery", "flak", "heavy", "siege", "air", "infantry", "economy", "structure", "tower", "mast", "silo", "extractor", "gastank", "battery", "reactor",
     "core", "factory", "pad", "dome", "bay", "carrier", "dropship", "node", "bunker", "wall", "hauler", "constructor", "fbv",
-    "barracks", "armoury", "techlab", "refinery", "uplink", "massdriver", "depot", "bgun0", "bgun1", "bgun2", "bikewreck", "scout", "rockettank", "sleg", "droppod", "fbturret", "fbwall", "mech", "gunship", "mleg", "mechb", "mlegb", "flpod", "flcrate", "fldrop", "fldropwall", "fldropbase", "flrocket", "rrstation", "aapod", "shieldpod", "objlaser", "objcloak", "objmortar", "objboost", "objtitan", "titan", "skimmer", "kestrel"];
+    "barracks", "armoury", "techlab", "refinery", "uplink", "massdriver", "depot", "bgun0", "bgun1", "bgun2", "bikewreck", "scout", "rockettank", "sleg", "droppod", "fbturret", "fbwall", "mech", "gunship", "mleg", "mechb", "mlegb", "flpod", "flcrate", "fldrop", "fldropwall", "fldropbase", "flrocket", "rrstation", "aapod", "shieldpod", "objlaser", "objcloak", "objmortar", "objboost", "objtitan", "titan", "skimmer", "kestrel", "bulwark"];
 /** P3: a hover hull section (right half, bottom up): chamfered at the top, c the chamfer. */
 const hsec = (yb, ym, yt, wb, wm, wt, c) => [[yb, wb], [ym, wm], [yt - c, wt], [yt, wt - c]];
 /** P3: a dark hover nacelle along x at side z: tapered ends, round glow plates under it (the concept's hover engines). */
@@ -4688,11 +4688,11 @@ function g2Skimmer(b) {
     rod(b, [-1.25, 1.115, 0], [-0.55, 1.485, 0], 0.02, 4); // canopy spine behind the hoop
 }
 const KS_WHITE = [0.9, 0.9, 0.86], KS_LENS = [1.0, 0.42, 0.12];
-/** Kestrel: pilot eye (COCKPITS.kestrel), the outer (wingtip) missiles and the nose cannon tip (MUZZLES.kestrel). */
-const KS_EYE = [2.1, 1.55, 0];
-const KS_MSL = { x0: -3.3, len: 2.0, tip: -1.3, y: 0.8, z: 4.22 }; // tip = x0 + len
-const KS_GUN = [4.7, 0.78, 0.48];
-const KS_NZ = 0.98; // engine nacelle centre line
+/** Kestrel: pilot eye (COCKPITS.kestrel), the outer underwing missiles and the nose cannon tip (MUZZLES.kestrel). */
+const KS_EYE = [2.1, 1.46, 0];
+const KS_MSL = { x0: -3.0, len: 2.0, tip: -1.0, y: 0.45, z: 2.9 }; // tip = x0 + len
+const KS_GUN = [4.7, 0.66, 0.37];
+const KS_NZ = 0.62; // engine nacelle centre line
 /** An air-to-air missile along +x from x0 (tip at x0 + len): white body, coloured seeker, cruciform fins and canards. */
 function ksMissile(b, x0, y, z, len, tip) {
     b.set(KS_WHITE, 0);
@@ -4710,189 +4710,393 @@ function ksMissile(b, x0, y, z, len, tip) {
 }
 /** Diamond wing section at span z: leading edge, crest (40 % chord), trailing edge, keel. */
 const ksSec = (xle, xte, y, z, th) => { const xm = xle + (xte - xle) * 0.4; return [[xle, y, z], [xm, y + th / 2, z], [xte, y, z], [xm, y - th / 2, z]]; };
-/** The outer face of a Kestrel tail fin (side s): base on the nacelle's flat top, canted outward. */
-const ksFin = (s, o) => { const zb = s * (KS_NZ + 0.02 + o * 0.05), zt = s * (KS_NZ + 0.52 + o * 0.02); return [[-4.4, 1.2, zb], [-2.6, 1.2, zb], [-3.75, 2.7, zt], [-4.75, 2.7, zt]]; };
+/** A face of a Kestrel tail fin (side s; o 1 outer, -1 inner): base on the nacelle's flat top, canted outward. */
+const ksFin = (s, o) => { const zb = s * (KS_NZ + 0.18 + o * 0.04), zt = s * (KS_NZ + 0.78 + o * 0.015); return [[-4.15, 1.78, zb], [-2.5, 1.78, zb], [-3.7, 2.75, zt], [-4.55, 2.75, zt]]; };
+/** A face of a Kestrel wingtip fin (side s; o 1 outer, -1 inner): from above the tip down to the repulsor pod. */
+const ksTip = (s, o) => { const zt = s * (3.98 + o * 0.035), zb = s * (4.1 + o * 0.03); return [[-3.62, 0.02, zb], [-2.98, 0.02, zb], [-3.0, 1.12, zt], [-3.8, 1.12, zt]]; };
+/** A hover repulsor pod looking down: a dark housing, the lit plate and its core. */
+function ksRepulsor(b, x, y, z, r, h) {
+    b.set(DARK, 0);
+    b.cyl(x, y, z, r, r * 0.85, h, 8, "y", false);
+    b.disc(x, y + h, z, r * 0.85, 8, "y", 1);
+    b.set(SK_ENG, 4);
+    b.disc(x, y + 0.02, z, r * 0.9, 8, "y", -1);
+    b.set(SK_CORE, 4);
+    b.disc(x, y + 0.012, z, r * 0.42, 6, "y", -1);
+}
+/** Kestrel body section: keel flat, the sharp chine (the widest point, on the wing plane), shoulder, deck. */
+const ksBody = (yb, wb, wc, ys, ws, yt, wt, yc = 0.84) => [[yb, wb], [yc, wc], [ys, ws], [yt, wt]];
 /**
- * Frontline: the Kestrel, an air-superiority and recon VTOL jet. A needle-nosed fuselage with a single-seat bubble
- * canopy and a dorsal spine, a faired recon sensor under the chin, a cannon in a blister on the right of the nose, two engine
- * nacelles with ramp intakes and lit nozzles hugging the fuselage, a cranked delta wing running out to missile rails
- * (an outer missile on each tip rail, an inner one on a pylon), and twin canted fins on the nacelles.
+ * Frontline: the Kestrel, an air-superiority and recon VTOL jet (designer 1 Dec: rebuilt as a faceted stealth
+ * interceptor). A flat-panelled lifting body with a sharp chine running from a dagger nose into a cranked kite wing
+ * (sawtooth trailing edge), a long angular canopy, two boxy engine nacelles set high on the back with flat lit
+ * nozzles, canted fins on the nacelles, small canards on the chine, and drooping wingtip fins that end in the hover
+ * repulsors (no landing gear; two more repulsors under the hull). Two missiles hang under each wing; the cannon lies
+ * under the right chine and the recon sensor is a flush chin fairing.
  */
 function kestrel() {
     const b = new MeshBuilder();
     b.grit = exports.GRIT;
     b.set(P1);
     b.loft([
-        [-4.6, hsec(0.75, 0.95, 1.2, 0.3, 0.42, 0.3, 0.1)],
-        [-3.0, hsec(0.45, 0.85, 1.35, 0.5, 0.66, 0.46, 0.14)],
-        [-0.5, hsec(0.35, 0.8, 1.4, 0.55, 0.7, 0.48, 0.16)],
-        [1.6, hsec(0.4, 0.8, 1.3, 0.48, 0.6, 0.4, 0.14)],
-        [3.4, hsec(0.55, 0.82, 1.1, 0.3, 0.38, 0.24, 0.08)],
-        [4.9, hsec(0.74, 0.84, 0.94, 0.1, 0.14, 0.08, 0.03)],
-        [5.5, hsec(0.82, 0.85, 0.88, 0.015, 0.03, 0.015, 0.008)],
-    ], [2]);
+        [-4.5, ksBody(0.68, 0.4, 0.95, 1.0, 0.8, 1.06, 0.3, 0.85)],
+        [-3.6, ksBody(0.5, 0.45, 1.15, 1.14, 0.95, 1.2, 0.3)],
+        [-1.5, ksBody(0.42, 0.5, 1.25, 1.2, 0.95, 1.34, 0.3)],
+        [0.6, ksBody(0.42, 0.42, 1.0, 1.18, 0.9, 1.32, 0.3)],
+        [1.6, ksBody(0.44, 0.36, 0.85, 1.18, 0.5, 1.3, 0.26)],
+        [2.8, ksBody(0.5, 0.22, 0.62, 1.1, 0.36, 1.18, 0.16)],
+        [4.2, ksBody(0.66, 0.14, 0.32, 0.98, 0.16, 1.02, 0.06)],
+        [5.85, ksBody(0.83, 0.008, 0.02, 0.86, 0.012, 0.87, 0.005, 0.85)],
+    ], [0]);
+    // long angular canopy
     b.set(GLASS, 0);
     b.loft([
-        [0.9, [[1.17, 0.3], [1.4, 0.24], [1.47, 0.09]]],
-        [1.7, [[1.14, 0.38], [1.68, 0.3], [1.82, 0.11]]],
-        [2.5, [[1.06, 0.33], [1.58, 0.26], [1.7, 0.1]]],
-        [3.2, [[1.0, 0.25], [1.3, 0.18], [1.38, 0.07]]],
-        [3.9, [[0.94, 0.12], [1.02, 0.08], [1.04, 0.03]]],
+        [0.9, [[1.22, 0.34], [1.5, 0.3], [1.6, 0.12]]],
+        [1.9, [[1.14, 0.4], [1.62, 0.3], [1.74, 0.1]]],
+        [3.0, [[1.06, 0.3], [1.4, 0.22], [1.48, 0.07]]],
+        [4.3, [[0.96, 0.12], [1.02, 0.07], [1.03, 0.02]]],
     ]);
     b.set(P2);
-    b.loft([[-3.4, [[1.26, 0.14], [1.4, 0.1], [1.44, 0.04]]], [-0.5, [[1.34, 0.26], [1.56, 0.2], [1.63, 0.08]]], [1.0, [[1.2, 0.33], [1.46, 0.27], [1.54, 0.11]]]], [1]); // dorsal spine
+    b.loft([[-3.0, [[1.2, 0.12], [1.32, 0.09], [1.36, 0.03]]], [0.95, [[1.25, 0.31], [1.52, 0.27], [1.62, 0.11]]]], [1]); // spine between the engines
     b.mirrored((s) => {
         const nz = s * KS_NZ;
-        // engine nacelle: a boxy ramp intake fairing into the round nozzle; its mid bay (x -3.6..-1) is prismatic
+        // engine nacelle on the back: a boxy intake with a raked hood, a prismatic bay (x -3.4..-1.2), a flat nozzle
         b.set(P3);
         b.loft([
-            [-4.4, [[0.57, 0.2], [0.66, 0.29], [1.04, 0.29], [1.13, 0.2]]],
-            [-3.6, [[0.44, 0.3], [0.56, 0.4], [1.12, 0.4], [1.24, 0.3]]],
-            [-1.0, [[0.44, 0.3], [0.56, 0.4], [1.12, 0.4], [1.24, 0.3]]],
-            [0.9, [[0.52, 0.27], [0.58, 0.33], [1.1, 0.33], [1.18, 0.25]]],
-        ], [0, 2], nz);
+            [-4.3, [[1.1, 0.3], [1.18, 0.36], [1.5, 0.36], [1.6, 0.26]]],
+            [-3.4, [[1.1, 0.36], [1.2, 0.42], [1.66, 0.42], [1.78, 0.3]]],
+            [-1.2, [[1.1, 0.36], [1.2, 0.42], [1.66, 0.42], [1.78, 0.3]]],
+            [0.5, [[1.12, 0.3], [1.2, 0.36], [1.6, 0.36], [1.7, 0.26]]],
+        ], [2], nz);
         b.set(BLACK, 0);
-        decal(b, qx(0.9, nz - 0.27, nz + 0.27, 0.59, 0.97, 1), 0.012); // intake mouth
+        decal(b, qx(0.5, nz - 0.3, nz + 0.3, 1.22, 1.58, 1), 0.012); // intake mouth
         b.set(P2);
-        b.hull([[0.86, 0.99], [0.86, 1.2], [1.8, 1.17], [1.8, 1.13]], 0.29, 0.26, nz); // intake ramp
-        b.hull([[0.86, 0.5], [0.86, 0.56], [1.25, 0.54], [1.25, 0.51]], 0.27, 0.27, nz); // lower lip
-        // nozzle: petals, a dark lip, the lit core; a lift nozzle under the nacelle
+        b.hull([[0.46, 1.6], [0.46, 1.72], [1.15, 1.6], [1.15, 1.56]], 0.37, 0.27, nz); // raked hood
         b.set(STEEL, 0);
-        b.cyl(-5.0, 0.85, nz, 0.25, 0.31, 0.62, 10, "x", false);
-        b.set(DARK, 0);
-        b.cyl(-5.05, 0.85, nz, 0.27, 0.25, 0.06, 10, "x", false);
+        b.loft([[-4.75, [[1.22, 0.24], [1.26, 0.29], [1.44, 0.29], [1.48, 0.24]]], [-4.28, [[1.14, 0.29], [1.19, 0.34], [1.5, 0.34], [1.56, 0.27]]]], [], nz);
         b.set(ROCKET, 4);
-        b.disc(-4.88, 0.85, nz, 0.25, 10, "x", -1);
+        decal(b, qx(-4.75, nz - 0.25, nz + 0.25, 1.25, 1.45, -1), 0.012);
         b.set(ROCKET_CORE, 4);
-        b.disc(-4.9, 0.85, nz, 0.13, 8, "x", -1);
-        b.set(DARK, 0);
-        b.cyl(-1.9, 0.33, nz, 0.27, 0.22, 0.13, 8, "y", false);
-        b.set(ROCKET, 4);
-        b.disc(-1.9, 0.36, nz, 0.23, 8, "y", -1);
-        // cranked delta wing (diamond section, slight anhedral): strake and inner panel, then the outer panel
+        decal(b, qx(-4.75, nz - 0.15, nz + 0.15, 1.31, 1.39, -1), 0.024);
+        // cranked kite wing faired into the chine (diamond section): the trailing edge runs forward to the crank and back
         b.set(P1);
-        const root = ksSec(2.0, -3.4, 0.86, s * 0.7, 0.2), crank = ksSec(-0.4, -3.5, 0.83, s * 2.2, 0.13), tip = ksSec(-2.0, -3.3, 0.8, s * 4.06, 0.06);
+        const root = ksSec(1.6, -3.6, 0.85, s * 0.9, 0.22), crank = ksSec(-0.2, -2.9, 0.84, s * 2.4, 0.12), tip = ksSec(-2.9, -3.7, 0.82, s * 4.0, 0.05);
         prism(b, root, crank);
         b.set(P2);
         prism(b, crank, tip);
-        // tip rail and the outer missile; a pylon under the outer panel with the inner missile
-        b.set(DARK, 0);
-        b.box(-2.55, 0.8, s * 4.1, 0.85, 0.05, 0.045);
-        b.box(-2.45, 0.6, s * 3.2, 0.5, 0.13, 0.04);
-        ksMissile(b, KS_MSL.x0, KS_MSL.y, s * KS_MSL.z, KS_MSL.len, RED);
-        ksMissile(b, -3.05, 0.4, s * 3.2, KS_MSL.len, RED);
+        // drooping wingtip fin ending in a hover repulsor (the hover gear)
+        b.set(P1);
+        const TO = ksTip(s, 1), TI = ksTip(s, -1), tc = qc([...TO, ...TI]);
+        prism(b, [TO[0], TO[1], TI[1], TI[0]], [TO[3], TO[2], TI[2], TI[3]]);
+        ksRepulsor(b, -3.3, -0.16, s * 4.1, 0.2, 0.22);
         b.set([1, 1, 1], 2);
-        b.box(-2.55, 0.857, s * 4.1, 0.6, 0.008, 0.045); // team strip along the rail
-        // canted tail fin on the nacelle, a team flash on both faces
+        decal(b, qsub([TO, tc], 0.1, 0.9, 0.3, 0.42), 0.012);
+        // canted tail fin on the nacelle, a team flash on both faces; the nacelle's side stripe
         b.set(P1);
         const O = ksFin(s, 1), I = ksFin(s, -1), fc = qc([...O, ...I]);
         prism(b, [O[0], O[1], I[1], I[0]], [O[3], O[2], I[2], I[3]]);
         b.set([1, 1, 1], 2);
         decal(b, qsub([O, fc], 0.2, 0.9, 0.5, 0.78), 0.012);
         decal(b, qsub([I, fc], 0.2, 0.9, 0.5, 0.78), 0.012);
-        decal(b, qz(s * (KS_NZ + 0.4), -3.4, -1.2, 1.0, 1.09, s), 0.012); // nacelle stripe above the wing
-        // hover gear (designer 1 Dec: no landing gear): two repulsor pods under the nacelle, glowing downward
-        for (const x of [-3.3, -0.4]) {
-            b.set(DARK, 0);
-            b.cyl(x, 0.2, nz, 0.2, 0.17, 0.14, 8, "y", false);
-            b.set(SK_ENG, 4);
-            b.disc(x, 0.13, nz, 0.17, 8, "y", -1);
-            b.set(SK_CORE, 4);
-            b.disc(x, 0.125, nz, 0.08, 6, "y", -1);
-        }
+        decal(b, qz(s * (KS_NZ + 0.42), -3.2, -1.4, 1.36, 1.48, s), 0.012);
+        // canard on the chine
+        b.set(P2);
+        prism(b, ksSec(3.3, 2.35, 0.87, s * 0.42, 0.07), ksSec(2.5, 2.2, 0.87, s * 1.35, 0.03));
+        // underwing pylons and missiles (the outer one's tip: KS_MSL)
+        b.set(DARK, 0);
+        b.box(-2.3, 0.66, s * KS_MSL.z, 0.45, 0.14, 0.035);
+        b.box(-1.7, 0.66, s * 1.9, 0.45, 0.14, 0.035);
+        ksMissile(b, KS_MSL.x0, KS_MSL.y, s * KS_MSL.z, KS_MSL.len, RED);
+        ksMissile(b, -2.4, 0.45, s * 1.9, KS_MSL.len, RED);
     });
-    // recon sensor (designer 1 Dec: sleeker, faired into the hull): a long shallow chin fairing in the hull colour,
-    // a raked dark window at its nose with a slim lens strip and a small second eye
+    // recon sensor: a flush chin fairing in the hull colour with a raked dark window, a lens strip and a second eye
     b.set(P1);
-    b.hull([[2.9, 0.7], [3.4, 0.58], [4.1, 0.54], [4.55, 0.57], [4.8, 0.68], [3.4, 0.72], [4.6, 0.72]], 0.15, 0.22, 0);
+    b.hull([[3.3, 0.6], [3.7, 0.5], [4.4, 0.5], [4.75, 0.56], [5.0, 0.72], [3.3, 0.74]], 0.1, 0.16, 0);
+    const win = (x0, x1, z0, z1) => { const y = (x) => 0.56 + (x - 4.75) * 0.64; return [[[x0, y(x0), z0], [x0, y(x0), z1], [x1, y(x1), z1], [x1, y(x1), z0]], [4.5, 1.0, 0]]; };
     b.set(DARK, 0);
-    b.quad([4.55, 0.575, -0.12], [4.55, 0.575, 0.12], [4.79, 0.675, 0.1], [4.79, 0.675, -0.1], [0.4, -1, 0]);
+    decal(b, win(4.77, 4.98, -0.1, 0.1), 0.012);
     b.set(KS_LENS, 4);
-    b.quad([4.6, 0.59, -0.08], [4.6, 0.59, 0.08], [4.7, 0.633, 0.07], [4.7, 0.633, -0.07], [0.4, -1, 0]);
+    decal(b, win(4.8, 4.88, -0.075, 0.075), 0.024);
     b.set([1.0, 0.8, 0.55], 4);
-    b.quad([4.72, 0.642, 0.03], [4.72, 0.642, 0.07], [4.76, 0.659, 0.065], [4.76, 0.659, 0.025], [0.4, -1, 0]);
-    // nose cannon in a blister on the right side (tip at KS_GUN)
+    decal(b, win(4.91, 4.95, 0.02, 0.07), 0.024);
+    // cannon tucked under the right chine in a faceted blister (tip at KS_GUN)
     b.set(P3);
-    b.hull([[2.2, 0.72], [2.5, 0.62], [3.5, 0.64], [3.7, 0.78], [3.5, 0.92], [2.5, 0.94]], 0.11, 0.09, KS_GUN[2] - 0.02);
+    b.hull([[2.2, 0.7], [2.6, 0.54], [3.5, 0.56], [3.75, 0.66], [3.5, 0.78], [2.5, 0.8]], 0.1, 0.12, KS_GUN[2] - 0.02);
     gunAutocannon(b, KS_GUN[0], KS_GUN[1], KS_GUN[2], 1.75, 0.9);
-    // nose repulsor pod (hover gear), a nose lift nozzle, the tail cone light
-    b.set(DARK, 0);
-    b.cyl(2.9, 0.4, 0, 0.17, 0.14, 0.14, 8, "y", false);
-    b.set(SK_ENG, 4);
-    b.disc(2.9, 0.33, 0, 0.14, 8, "y", -1);
-    b.set(SK_CORE, 4);
-    b.disc(2.9, 0.325, 0, 0.065, 6, "y", -1);
-    b.set(DARK, 0);
-    b.cyl(1.9, 0.32, 0, 0.24, 0.2, 0.11, 8, "y", false);
-    b.set(ROCKET, 4);
-    b.disc(1.9, 0.345, 0, 0.2, 8, "y", -1);
+    // hull repulsors (hover gear): one under the nose, one under the tail
+    ksRepulsor(b, 2.6, 0.36, 0, 0.19, 0.16);
+    ksRepulsor(b, -2.8, 0.3, 0, 0.27, 0.18);
     b.set([1, 1, 1], 2);
-    b.quad([-2.9, 1.447, -0.05], [-0.9, 1.63, -0.07], [-0.9, 1.63, 0.07], [-2.9, 1.447, 0.05], [-2, 0, 0]); // team plate on the spine
+    b.quad([-2.6, 1.375, -0.04], [-0.6, 1.51, -0.06], [-0.6, 1.51, 0.06], [-2.6, 1.375, 0.04], [-2, 0, 0]); // team plate on the spine
     G2(() => g2Kestrel(b));
     return b.build([0, 0, 0], 0, 0.25);
 }
-/** The Kestrel's near detail: canopy frame, pitot, wing fences and flap lines, panels, vents, lights. */
+/** The Kestrel's near detail: canopy frame, panel lines, vents, hinge lines, lights. */
 function g2Kestrel(b) {
     b.mirrored((s) => {
         const nz = s * KS_NZ;
-        // canopy sill and the hoop behind the pilot (nothing ahead of his eye)
+        // canopy frame: the sill and a hoop behind the pilot (nothing ahead of his eye)
         b.set(DARK, 0);
-        const sill = [[0.9, 1.17, 0.3], [1.7, 1.14, 0.38], [2.5, 1.06, 0.33], [3.2, 1.0, 0.25], [3.9, 0.94, 0.12]];
+        const sill = [[0.9, 1.22, 0.34], [1.9, 1.14, 0.4], [3.0, 1.06, 0.3], [4.3, 0.96, 0.12]];
         for (let i = 0; i + 1 < sill.length; i++)
             rod(b, [sill[i][0], sill[i][1], s * (sill[i][2] + 0.012)], [sill[i + 1][0], sill[i + 1][1], s * (sill[i + 1][2] + 0.012)], 0.025, 4);
-        const hoop = [[1.14, 0.38], [1.68, 0.3], [1.82, 0.11], [1.835, 0]];
+        const hoop = [[1.14, 0.4], [1.62, 0.3], [1.74, 0.1], [1.755, 0]];
         for (let i = 0; i + 1 < hoop.length; i++)
-            rod(b, [1.7, hoop[i][0] + 0.012, s * (hoop[i][1] + 0.012)], [1.7, hoop[i + 1][0] + 0.012, s * (hoop[i + 1][1] + 0.012)], 0.025, 4);
-        // wing: a fence at the crank, flap track fairings under the trailing edge, a navigation light on the rail
-        b.set(P3);
-        b.hull([[-0.7, 0.84], [-2.6, 0.86], [-2.6, 1.0], [-1.3, 1.0]], 0.02, 0.02, s * 2.2);
-        b.set(STEEL, 0);
-        for (const [x, z, y] of [[-3.05, 1.75, 0.8], [-3.1, 2.9, 0.79]])
-            b.hull([[x - 0.55, y - 0.02], [x + 0.5, y - 0.05], [x + 0.35, y - 0.13], [x - 0.5, y - 0.1]], 0.04, 0.03, s * z);
-        b.set(s > 0 ? [0.2, 1, 0.3] : RED, 5);
-        b.box(-1.66, 0.8, s * 4.1, 0.04, 0.04, 0.05);
-        // nacelle: vent grille and hazard chevrons on the flat top, panel seams and an access panel on the side, intake splitter
-        grille(b, qy(1.24, -2.45, -1.75, nz - 0.2, nz + 0.2, 1), 5);
-        chevrons(b, qy(1.24, -1.55, -1.1, nz - 0.2, nz + 0.2, 1), 3);
+            rod(b, [1.9, hoop[i][0] + 0.012, s * (hoop[i][1] + 0.012)], [1.9, hoop[i + 1][0] + 0.012, s * (hoop[i + 1][1] + 0.012)], 0.025, 4);
+        // nacelle: vent grille and hazard chevrons on the flat top, panel seams and an access panel on the side, a splitter
+        grille(b, qy(1.78, -2.3, -1.6, nz - 0.22, nz + 0.05, 1), 5);
+        chevrons(b, qy(1.78, -1.5, -1.25, nz - 0.22, nz + 0.22, 1), 2);
         b.set(PANEL);
-        const zo = s * (KS_NZ + 0.4);
-        for (const x of [-3.5, -1.1])
-            decal(b, qz(zo, x, x + 0.05, 0.58, 1.1, s), 0.012);
-        decal(b, qz(zo, -2.7, -2.0, 0.6, 0.74, s), 0.012);
+        const zo = s * (KS_NZ + 0.42);
+        for (const x of [-3.35, -1.3])
+            decal(b, qz(zo, x, x + 0.05, 1.22, 1.64, s), 0.012);
+        decal(b, qz(zo, -2.6, -1.9, 1.52, 1.62, s), 0.012);
         b.set(GUN, 0);
-        b.box(0.93, 0.78, nz, 0.03, 0.2, 0.012); // splitter
-        // fin: rudder hinge line, a tip lamp
+        b.box(0.53, 1.4, nz, 0.03, 0.18, 0.012);
+        // nozzle side vanes
+        b.set(DARK, 0);
+        b.box(-4.6, 1.35, nz + s * 0.3, 0.2, 0.13, 0.012);
+        // fins: rudder hinge lines, tip lamps; wingtip fins: navigation lights, a hazard band above the repulsor
         const O = ksFin(s, 1), fc = qc([...O, ...ksFin(s, -1)]);
         b.set(PANEL);
         decal(b, qsub([O, fc], 0.0, 1.0, 0.36, 0.39), 0.012);
         decal(b, qsub([O, fc], 0.3, 0.33, 0.0, 0.36), 0.012);
         b.set(RED, 5);
-        b.box(-4.72, 2.72, s * (KS_NZ + 0.52), 0.04, 0.03, 0.03);
-        // missile launch shoes
+        b.box(-4.5, 2.77, s * (KS_NZ + 0.78), 0.04, 0.03, 0.03);
+        const TO = ksTip(s, 1), TI = ksTip(s, -1), tc = qc([...TO, ...TI]);
+        b.set(HAZARD, 0);
+        decal(b, qsub([TO, tc], 0.0, 1.0, 0.08, 0.16), 0.012);
+        decal(b, qsub([TI, tc], 0.0, 1.0, 0.08, 0.16), 0.012);
+        b.set(PANEL);
+        decal(b, qsub([TO, tc], 0.0, 1.0, 0.66, 0.685), 0.012);
+        b.set(s > 0 ? [0.2, 1, 0.3] : RED, 5);
+        b.box(-3.05, 1.13, s * 3.98, 0.04, 0.03, 0.045);
+        // wing: flap actuator fairings under the sawtooth trailing edge, missile launch shoes
+        b.set(STEEL, 0);
+        b.hull([[-3.2, 0.82], [-2.3, 0.79], [-2.45, 0.71], [-3.15, 0.74]], 0.04, 0.03, s * 1.4);
         b.set(GUN, 0);
-        b.box(-2.3, 0.8, s * 4.155, 0.3, 0.03, 0.015);
-        b.box(-2.3, 0.475, s * 3.2, 0.3, 0.02, 0.03);
-    });
-    // pitot probe, a blade antenna and beacon on the spine, formation light strips on the nose, tail lamp
-    b.set(DARK, 0);
-    rod(b, [5.45, 0.85, 0], [5.95, 0.85, 0], 0.015, 3);
-    rod(b, [0.9, 1.5, 0], [1.7, 1.845, 0], 0.025, 4);
-    b.set(GUN, 0);
-    b.hull([[-1.9, 1.5], [-1.5, 1.54], [-1.75, 1.85], [-1.92, 1.85]], 0.015, 0.01);
-    b.set(RED, 5);
-    b.box(-0.2, 1.65, 0, 0.05, 0.035, 0.05);
-    b.set(RED, 4);
-    b.box(-4.61, 0.98, 0, 0.02, 0.06, 0.12);
-    b.mirrored((s) => {
+        b.box(-2.3, 0.535, s * KS_MSL.z, 0.3, 0.02, 0.05);
+        b.box(-1.7, 0.535, s * 1.9, 0.3, 0.02, 0.05);
+        // formation strips on the nose chine, canard pivot
         b.set(COOLWIN, 4);
-        b.box(4.2, 0.86, s * 0.235, 0.22, 0.02, 0.012); // formation strip
+        b.box(4.3, 0.845, s * 0.29, 0.2, 0.018, 0.012);
+        b.set(GUN, 0);
+        b.cyl(2.85, 0.84, s * 0.6, 0.07, 0.06, 0.08, 6, "y", true);
     });
+    // canopy spine behind the hoop, a blade antenna and a beacon on the spine, the tail lamp
+    b.set(DARK, 0);
+    rod(b, [0.9, 1.63, 0], [1.9, 1.765, 0], 0.025, 4);
+    b.set(GUN, 0);
+    b.hull([[-1.7, 1.42], [-1.3, 1.46], [-1.55, 1.78], [-1.72, 1.78]], 0.015, 0.01);
+    b.set(RED, 5);
+    b.box(0.2, 1.6, 0, 0.05, 0.035, 0.05);
+    b.set(RED, 4);
+    b.box(-4.51, 0.94, 0, 0.02, 0.05, 0.16);
     // cannon blister: gas vents and a hazard band
     b.set(BLACK, 0);
     for (let i = 0; i < 3; i++)
-        b.box(2.75 + i * 0.16, 0.86, KS_GUN[2] + 0.075, 0.04, 0.035, 0.012);
+        b.box(2.8 + i * 0.16, 0.72, KS_GUN[2] + 0.095, 0.04, 0.03, 0.012);
     b.set(HAZARD, 0);
-    b.box(3.3, 0.78, KS_GUN[2] + 0.068, 0.04, 0.12, 0.012);
+    b.box(3.35, 0.66, KS_GUN[2] + 0.09, 0.04, 0.09, 0.012);
+}
+// ---------------------------------------------------------------- Frontline: the Bulwark (super-heavy twin-cannon tank)
+/** Bulwark: turret pivot, the twin cannons (axis height, half spacing, tip x, bore radius), the cupola autocannon's tip. */
+const BW = { px: -0.8, py: 2.1, top: 3.3, gy: 2.72, gz: 0.78, x0: 1.95, tip: 8.4, r: 0.28 };
+const BW_AC = [0.3, 3.66, 1.05];
+/** A point of the Bulwark's flat upper hull side (x -5.2..3.2; v 0 at the sponson edge, 1 at the deck chamfer). */
+const bwSide = (x, v, s) => [x, 1.35 + 0.5 * v, s * (3.5 - 0.3 * v)];
+/** A point of the Bulwark's flat turret cheek (x -3.0..0.2; v 0 at the waist, 1 at the roof chamfer). */
+const bwCheek = (x, v, s) => [x, 2.6 + 0.48 * v, s * (2.5 - 0.5 * v)];
+const bwQ = (f, x0, x1, v0, v1, s, y) => [[f(x0, v0, s), f(x1, v0, s), f(x1, v1, s), f(x0, v1, s)], [(x0 + x1) / 2, y, 0]];
+/**
+ * Frontline: the Bulwark, a super-heavy tank a class above the Bastion. A low, wide slab hull riding on four separate
+ * track units (front and rear on each side, a gap between them) under angled skirt plates, a stepped glacis, a raised
+ * engine deck with louvres and four exhaust stacks, and a large flat angular turret set back on the hull with two long
+ * heavy cannons side by side (part 2: they recoil), a gunner's autocannon cupola on the roof and a sensor mast on the
+ * bustle. The driver's cupola stands on the turret pivot (COCKPITS.bulwark).
+ */
+function bulwark() {
+    const b = new MeshBuilder();
+    b.grit = exports.GRIT;
+    b.set(P1);
+    b.loft([
+        [-5.75, hsec(0.75, 1.3, 1.9, 2.2, 3.2, 2.9, 0.18)],
+        [-5.2, hsec(0.5, 1.35, 2.1, 2.3, 3.5, 3.2, 0.25)],
+        [3.2, hsec(0.5, 1.35, 2.1, 2.3, 3.5, 3.2, 0.25)],
+        [4.6, hsec(0.6, 1.3, 1.72, 2.3, 3.2, 2.8, 0.15)],
+        [5.65, hsec(0.85, 1.12, 1.32, 2.1, 2.5, 2.3, 0.07)],
+    ], [2]);
+    // stepped glacis slabs and the driver's vision block housing
+    b.set(P2);
+    b.hull([[3.3, 2.0], [4.5, 1.62], [4.62, 1.72], [3.5, 2.2], [3.3, 2.2]], 2.4, 2.2);
+    b.hull([[4.55, 1.6], [5.45, 1.28], [5.52, 1.38], [4.7, 1.74]], 1.9, 1.8);
+    b.mirrored((s) => {
+        // track units: the dark track run, an angled skirt slab outside it, road wheels and a sprocket under the skirt
+        for (const f of [1, -1]) {
+            const X = (x) => f * x, prof = [[0.9, 0], [5.0, 0], [5.85, 0.75], [5.6, 1.4], [0.8, 1.4], [0.5, 0.7]].map(([x, y]) => [X(x), y]);
+            b.set(RUBBER, 0);
+            b.hull(f > 0 ? prof : prof.slice().reverse(), 0.72, 0.72, s * 3.0);
+            b.set(P2);
+            const sk = [[0.75, 0.62], [4.9, 0.62], [5.55, 1.05], [5.3, 1.66], [0.75, 1.66]].map(([x, y]) => [X(x), y]);
+            b.hull(f > 0 ? sk : sk.slice().reverse(), 0.09, 0.07, s * 3.76);
+            b.set(GUN, 0);
+            for (let i = 0; i < 5; i++)
+                b.disc(X(1.25 + i * 0.85), 0.33, s * 3.725, 0.27, 6, "z", s);
+            b.set(STEEL, 0);
+            b.disc(X(5.3), 0.78, s * 3.725, 0.3, 6, "z", s);
+            // fender over the unit's outer end
+            b.set(P3);
+            const fd = [[4.6, 1.4], [5.7, 1.4], [6.0, 1.1], [6.02, 1.18], [5.75, 1.5], [4.6, 1.5]].map(([x, y]) => [X(x), y]);
+            b.hull(f > 0 ? fd : fd.slice().reverse(), 0.78, 0.78, s * 3.02);
+        }
+        // slab armour on the upper hull side, the team stripe between the slabs
+        b.set(P2);
+        for (const [x0, x1] of [[-5.0, -2.9], [-0.2, 3.0]])
+            panel(b, bwQ(bwSide, x0, x1, 0.08, 0.92, s, 1.5), 0.1, 0.08);
+        b.set([1, 1, 1], 2);
+        decal(b, bwQ(bwSide, -2.7, -0.4, 0.35, 0.65, s, 1.5), 0.014);
+        // exhaust stacks on the engine deck's corners, tow hooks, lamps
+        for (const x of [-5.0, -4.2]) {
+            b.set(STEEL, 0);
+            b.cyl(x, 2.3, s * 2.55, 0.2, 0.17, 0.62 + (x + 5) * 0.2, 6, "y", false);
+            b.set(BLACK, 0);
+            b.disc(x, 2.9 + (x + 5) * 0.2, s * 2.55, 0.15, 6, "y", 1);
+        }
+        b.set(GUN, 0);
+        b.box(5.68, 0.95, s * 1.2, 0.14, 0.1, 0.1);
+        b.set([1, 1, 1], 2);
+        b.disc(5.66, 1.2, s * 1.9, 0.11, 4, "x", 1);
+        b.set([1, 1, 1], 3);
+        b.disc(-5.76, 1.5, s * 1.3, 0.2, 6, "x", -1); // rear heat vents
+    });
+    // raised engine deck with louvres
+    b.set(P2);
+    b.loft([[-5.45, [[2.08, 2.25], [2.34, 2.1], [2.4, 1.95]]], [-3.3, [[2.08, 2.25], [2.34, 2.1], [2.4, 1.95]]]], [1]);
+    b.set(DARK, 0);
+    for (let i = 0; i < 5; i++)
+        b.quad([-5.2 + i * 0.38, 2.412, -1.6], [-5.0 + i * 0.38, 2.412, -1.6], [-5.0 + i * 0.38, 2.412, 1.6], [-5.2 + i * 0.38, 2.412, 1.6], [-5, 0, 0]);
+    // ---- turret (part 1): a flat angular slab with a bustle, the mantlet block, the twin cannons (part 2)
+    b.part = 1;
+    b.set(DARK, 0, 1);
+    b.cyl(BW.px, 2.06, 0, 2.0, 2.0, 0.1, 10, "y", false); // turret ring
+    b.set(P2, 1, 1);
+    b.loft([
+        [-3.75, hsec(2.4, 2.7, 3.12, 1.5, 1.8, 1.5, 0.14)],
+        [-3.0, hsec(2.14, 2.6, 3.3, 2.1, 2.5, 2.0, 0.22)],
+        [0.2, hsec(2.14, 2.6, 3.3, 2.1, 2.5, 2.0, 0.22)],
+        [1.7, hsec(2.22, 2.6, 3.02, 1.5, 1.85, 1.45, 0.14)],
+    ], [2]);
+    b.set(P1, 1, 1);
+    b.hull([[1.6, 2.28], [2.15, 2.4], [2.15, 3.0], [1.6, 3.0]], 1.45, 1.35); // mantlet block
+    b.set(P3, 1, 1);
+    b.mirrored((s) => panel(b, bwQ(bwCheek, -2.7, -0.1, 0.1, 0.9, s, 2.8), 0.1, 0.1)); // cheek slabs
+    b.set([1, 1, 1], 2, 1);
+    b.quad([-2.9, 3.315, -0.5], [-2.0, 3.315, -0.5], [-2.0, 3.315, 0.5], [-2.9, 3.315, 0.5], [-2.4, 0, 0]); // team plate on the roof
+    b.mirrored((s) => decal(b, bwQ(bwCheek, 0.0, 0.18, 0.15, 0.85, s, 2.8), 0.014));
+    b.part = 2;
+    b.mirrored((s) => gunCannon(b, BW.x0, BW.tip, BW.gy, s * BW.gz, BW.r));
+    b.part = 1;
+    b.set(DARK, 0, 1);
+    b.box(2.2, BW.gy, 0, 0.1, 0.3, 0.3); // sight housing between the guns
+    // gunner's cupola: a small autocannon turret on the roof (tip at BW_AC), the driver's cupola on the pivot
+    b.set(P3, 1, 1);
+    b.cyl(-2.0, BW.top, 1.05, 0.6, 0.52, 0.5, 8, "y", false, Math.PI / 8);
+    b.disc(-2.0, BW.top + 0.5, 1.05, 0.52, 8, "y", 1, Math.PI / 8);
+    b.set(P2, 1, 1);
+    b.hull([[-1.55, 3.36], [-1.4, 3.42], [-1.4, 3.9], [-1.55, 3.9]], 0.42, 0.34, 1.05); // gun shield
+    gunAutocannon(b, BW_AC[0], BW_AC[1], BW_AC[2], 2.0, 1.1);
+    b.set(OLIVE, 0, 1);
+    b.box(-2.1, 3.62, 1.72, 0.22, 0.14, 0.1);
+    cupola(b, BW.px, BW.top, 0.36, 1);
+    // sensor mast on the bustle: a post, a boxed sensor head with a lit face
+    b.set(GUN, 0, 1);
+    b.cyl(-3.2, 3.2, -1.2, 0.09, 0.07, 1.0, 5, "y", false);
+    b.set(DARK, 0, 1);
+    b.box(-3.2, 4.3, -1.2, 0.16, 0.14, 0.26);
+    b.set(KS_LENS, 4, 1);
+    b.quad([-3.035, 4.22, -1.38], [-3.035, 4.22, -1.02], [-3.035, 4.38, -1.02], [-3.035, 4.38, -1.38], [-3.2, 4.3, -1.2]);
+    b.part = 0;
+    G2(() => g2Bulwark(b));
+    return b.build([BW.px, BW.py, 0], 0, 0, 0.7);
+}
+/** The Bulwark's near detail: track cleats, bolts, seams, grilles, hatches, stowage, lamps, antennae. */
+function g2Bulwark(b) {
+    b.part = 0;
+    b.mirrored((s) => {
+        for (const f of [1, -1]) {
+            // track cleats on the end slope and along the top run, skirt seams and bolts, a hazard edge on the fender
+            b.set(GBLK, 0);
+            for (let i = 0; i < 3; i++) {
+                const t = 0.15 + i * 0.3, x = 5.0 + 0.85 * t, y = 0.75 * t;
+                b.box(f * (x + 0.03), y - 0.03, s * 3.0, 0.05, 0.05, 0.74);
+            }
+            for (let i = 0; i < 3; i++)
+                b.box(f * (1.3 + i * 0.9), 0.0, s * 3.0, 0.1, 0.03, 0.74);
+            b.set(PANEL);
+            const zk = s * 3.85;
+            for (const x of [2.1, 3.5])
+                decal(b, qz(zk, f * x - 0.03, f * x + 0.03, 0.68, 1.6, s), 0.012);
+            b.set(DARK, 0);
+            bolts(b, [f * 0.95, 1.5, zk], [f * 4.9, 1.5, zk], 6, [0, 0, s], 0.05);
+            b.set(HAZARD, 0);
+            b.box(f * 5.85, 1.31, s * 3.02, 0.03, 0.035, 0.79);
+        }
+        // hull side: seams on the slabs, a grab rail, a stowage box and a rolled tarp on the sponson deck
+        b.set(DARK, 0);
+        bolts(b, vadd(bwSide(-4.8, 0.85, s), [0, 0.03, s * 0.1]), vadd(bwSide(-3.1, 0.85, s), [0, 0.03, s * 0.1]), 4, [0, 0.3, s * 0.5], 0.05);
+        bolts(b, vadd(bwSide(0.0, 0.85, s), [0, 0.03, s * 0.1]), vadd(bwSide(2.8, 0.85, s), [0, 0.03, s * 0.1]), 6, [0, 0.3, s * 0.5], 0.05);
+        b.set(s > 0 ? OLIVE : CANVAS, 0);
+        b.box(1.6, 2.24, s * 2.75, 0.8, 0.14, 0.26);
+        b.set(DARK, 0);
+        rod(b, [-2.6, 2.2, s * 2.95], [-0.6, 2.2, s * 2.95], 0.03, 3);
+        rod(b, [-2.6, 2.1, s * 2.95], [-2.6, 2.2, s * 2.95], 0.03, 3);
+        rod(b, [-0.6, 2.1, s * 2.95], [-0.6, 2.2, s * 2.95], 0.03, 3);
+        // headlamp in a guard, a tail lamp, exhaust stack collars
+        lampX(b, 5.3, 1.56, s * 2.1, 0.12);
+        b.set(RED, 4);
+        b.box(-5.77, 1.72, s * 2.5, 0.02, 0.07, 0.16);
+        b.set(DARK, 0);
+        for (const x of [-5.0, -4.2])
+            b.cyl(x, 2.72 + (x + 5) * 0.2, s * 2.55, 0.215, 0.215, 0.07, 6, "y", false);
+        // turret: smoke dischargers on the cheek front, a lifting eye, cheek slab bolts, cannon cradle collars
+        b.part = 1;
+        b.set(DARK, 0, 1);
+        for (let i = 0; i < 3; i++)
+            b.cyl(0.75 + i * 0.26, 3.0, s * (1.78 - i * 0.12), 0.07, 0.07, 0.3, 5, "x", true);
+        bolts(b, vadd(bwCheek(-2.5, 0.82, s), [0, 0.04, s * 0.1]), vadd(bwCheek(-0.3, 0.82, s), [0, 0.04, s * 0.1]), 5, [0, 0.5, s * 0.48], 0.05);
+        b.set(GUN, 0, 1);
+        b.box(-3.4, 3.2, s * 1.2, 0.08, 0.06, 0.05);
+        b.set(P3, 1, 1);
+        b.box(2.0, BW.gy, s * BW.gz, 0.16, 0.5, 0.5); // cradle block round each gun
+        b.part = 0;
+    });
+    // deck: glacis seam, vision blocks, a hull hatch, engine deck grilles, chevrons on the tail, a jerrycan rack
+    b.set(GLASS, 0);
+    for (const z of [-0.5, 0, 0.5])
+        b.box(3.62, 2.24, z, 0.06, 0.05, 0.18);
+    hatch(b, 2.6, 2.1, -1.4, 0.4);
+    grille(b, qy(2.4, -3.25, -3.42, -1.7, 1.7, 1), 1);
+    chevrons(b, qx(-5.75, -1.0, 1.0, 1.0, 1.25, -1), 5);
+    b.set(OLIVE, 0);
+    for (const z of [-0.4, 0, 0.4])
+        b.box(-5.6, 2.1, z, 0.12, 0.2, 0.16);
+    whip(b, -5.3, 2.4, 1.6, 1.6);
+    // turret roof: loader's hatch, a periscope row, a roof seam, a ventilator, an aerial and a rear stowage rack
+    b.part = 1;
+    hatch(b, -0.2, BW.top, -1.0, 0.42, 1);
+    b.set(GLASS, 0, 1);
+    for (const z of [-0.3, 0.3])
+        b.box(0.1, 3.35, z, 0.06, 0.05, 0.14);
+    b.set(PANEL, 1, 1);
+    decal(b, qy(BW.top, -1.52, -1.45, -1.7, 0.4, 1), 0.012);
+    b.set(GUN, 0, 1);
+    b.cyl(-2.9, BW.top, -0.2, 0.2, 0.16, 0.12, 6, "y", true);
+    whip(b, -3.3, 3.2, 1.3, 1.5, RED, 1);
+    b.set(OLIVE, 0, 1);
+    b.box(-3.9, 2.8, 0, 0.16, 0.2, 1.1);
+    b.set(DARK, 0, 1);
+    rod(b, [-4.08, 3.02, -1.2], [-4.08, 3.02, 1.2], 0.025, 3);
+    b.part = 0;
 }
 /**
  * Ruling 108: the Salvo rocket tank after Battlezone's Wolverine: a medium hover hull, a low turret carrying two boxed
@@ -9089,6 +9293,7 @@ function buildKindRaw(k) {
         case "scout": return scout();
         case "skimmer": return skimmer(); // Frontline: the canopied hover bike
         case "kestrel": return kestrel(); // Frontline: the interceptor / recon jet
+        case "bulwark": return bulwark(); // Frontline: the super-heavy twin-cannon tank
         case "rockettank": return rocketTank();
         case "light": return lightTank();
         case "medium": return mediumTank();
@@ -9851,6 +10056,7 @@ function kindFor(typeId, armourClass, structure) {
         ["fb-turret", "fbturret"], ["fb-barricade", "fbwall"], // ruling 132
         ["mech", "mech"], // Frontline: the bipedal mech
         ["gunship", "gunship"], // Frontline: the rocket gunship
+        ["bulwark", "bulwark"], // Frontline: the super-heavy twin-cannon tank
         ["skimmer", "skimmer"], ["kestrel", "kestrel"], // Frontline: the canopied hover bike, the interceptor / recon jet
     ]);
     const n = named.get(typeId);
@@ -9964,7 +10170,8 @@ exports.MUZZLES = {
     gunship: [{ pts: [[4.55, 0.25, 0.35], [4.55, 0.25, -0.35]], turret: false }, { pts: [[-0.85, 0.9, 2.1], [-0.85, 0.9, -2.1]], turret: false }, { pts: [[0.65, 1.0, 1.85]], turret: false }, { pts: [[0.65, 1.0, -1.85]], turret: false }], // Frontline: twin MGs, door miniguns
     scout: [{ pts: [[2.95, 0.95, 0.32], [2.95, 0.95, -0.32]], turret: false }, { pts: [[1.55, 1.55, 0]], turret: false }], // ruling 108: twin minigun, Shadower rail
     skimmer: [{ pts: [[SK_GUN.x, SK_GUN.y, SK_GUN.z], [SK_GUN.x, SK_GUN.y, -SK_GUN.z]], turret: false }], // Frontline: the twin chin guns
-    kestrel: [{ pts: [[KS_MSL.tip, KS_MSL.y, KS_MSL.z], [KS_MSL.tip, KS_MSL.y, -KS_MSL.z]], turret: false }, { pts: [KS_GUN], turret: false }], // Frontline: the wingtip missiles, the nose cannon
+    bulwark: [{ pts: [[BW.tip, BW.gy, BW.gz], [BW.tip, BW.gy, -BW.gz]], turret: true }, { pts: [BW_AC], turret: true }], // Frontline: the twin cannons (left / right barrel tips), the gunner's cupola autocannon
+    kestrel: [{ pts: [[KS_MSL.tip, KS_MSL.y, KS_MSL.z], [KS_MSL.tip, KS_MSL.y, -KS_MSL.z]], turret: false }, { pts: [KS_GUN], turret: false }], // Frontline: the outer underwing missiles, the nose cannon
     rockettank: [{ pts: [[1.75, 2.75, 1.0], [1.75, 2.75, -1.0]], turret: true }, { pts: [[2.55, 2.3, 0]], turret: true }], // ruling 108: twin missile pods, coaxial minigun
     light: [{ pts: [TT(0.1, 1.28, 1.05, 0.62, 2.8)], turret: true }, { pts: [[4.44, 1.41, 0]], turret: true }], // F2: Lancer laser cannon, rapid laser (coaxial)
     medium: [{ pts: [TT(0.3, 1.45, 1.3, 0.72, 3.2)], turret: true }, { pts: [[0.2, 2.35, 0]], turret: true }],
@@ -10009,6 +10216,7 @@ exports.COCKPITS = {
     bike: { driver: [-0.1, 1.45, 0] },
     bikewreck: { driver: null },
     scout: { driver: [0.1, 2.0, 0] }, // ruling 108: the canopy, on the light-class driver zone
+    bulwark: { driver: [BW.px, BW.top + CUPOLA_H / 2, 0] }, // Frontline: the cupola on the turret pivot (as the Bastion)
     skimmer: { driver: SK_EYE }, kestrel: { driver: KS_EYE }, // Frontline: the eye inside the canopy
     rockettank: { driver: [0.2, 2.45 + CUPOLA_H / 2, 0] },
     light: { driver: [0.1, 1.28 + 0.62 + CUPOLA_H / 2, 0] },

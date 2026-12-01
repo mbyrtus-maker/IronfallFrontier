@@ -1,0 +1,21 @@
+// Designer 1 Dec: the Bulwark, a slow super-heavy twin-cannon tank between the Bastion and the Strider.
+const { load, makeRequire } = require("../srcmap.js");
+const { SRC, DATA } = load(require("path").join(__dirname, "../../frontline")); const req = makeRequire(SRC);
+const data = req("data/load.mjs").loadDataSync((n) => DATA[n]);
+const S = req("packages/sim/src/index.js");
+const sc = req("packages/sim/fixtures/scenarios/frontline.json"), map = req("packages/sim/fixtures/maps/frontline-3.json");
+const check = (k, ok, v) => console.log(`CHECK ${ok ? "PASS" : "FAIL"} ${k}${v !== undefined ? " " + JSON.stringify(v) : ""}`);
+const sim = S.createScenarioSim(data, sc, map, { seed: 7, difficulty: "normal", players: 1 });
+const d = sim.d, ti = (n) => d.typeIds.indexOf(n), tr = d.constants.tickRate;
+const tough = (n) => d.tHp[ti(n)] + d.tShield[ti(n)];
+check("tougher than the Bastion, softer than the Strider", tough("bastion") < tough("bulwark") && tough("bulwark") < tough("strider"), [tough("bastion"), tough("bulwark"), tough("strider")]);
+check("slower than the Bastion, quicker than the Strider", d.tSpeed[ti("strider")] < d.tSpeed[ti("bulwark")] && d.tSpeed[ti("bulwark")] < d.tSpeed[ti("bastion")]);
+sim.step();
+const a = sim.spawnUnit("bulwark", 0, 1500, 2500, { crew: "full" }), as = sim.idToSlot.get(a);
+const b = sim.spawnUnit("bastion", 1, 1500 + 200, 2500, { crew: "full" }), bs = sim.idToSlot.get(b), h0 = sim.hp[bs] + sim.shield[bs];
+sim.order([a], { type: "attack", targetId: b });
+for (let i = 0; i < 12 * tr && sim.alive[bs]; i++) sim.step();
+const h1 = sim.alive[bs] ? sim.hp[bs] + sim.shield[bs] : 0;
+check("its twin cannon wrecks a Bastion in short order", h1 < h0 * 0.5, { h0, h1 });
+const w = sim.spawnUnit("wasp", 1, 1500, 2500 + 120, { crew: "none" }), ws = sim.idToSlot.get(w); sim.airS[ws] = 1;
+check("the cupola gun can reach aircraft", d.wCanHitAir[d.weaponIds ? d.weaponIds.indexOf("bulwark-cupola-gun") : 0] !== 0);

@@ -385,6 +385,18 @@
       }
     },
     {
+      "id": "bulwark-drop",
+      "name": "Bulwark drop",
+      "category": "supply",
+      "requires": [],
+      "delaySeconds": 10,
+      "cooldownSeconds": 360,
+      "params": {
+        "deliversUnit": "bulwark"
+      },
+      "_note": "Designer 1 Dec: the heavy twin-cannon tank (between the Bastion and the Strider)"
+    },
+    {
       "id": "gunship-drop",
       "name": "Gunship",
       "category": "supply",
