@@ -12216,7 +12216,7 @@ function flDropText() {
     if (flDropStage === 1)
         return "LOADOUT · confirm it, then pick where your drop pod lands · Tab: leave";
     if (flDropStage === 2)
-        return "DROP POD · click a spot your side controls (inside the green rings) · K: loadout · Tab: leave";
+        return "DROP POD · click where to land (inside the green rings: your ground) · K: loadout · Tab: leave";
     return "";
 }
 function flDropFrame(now) {
@@ -12253,10 +12253,10 @@ function flDropFrame(now) {
         const k = Math.max(1.5, cmd.dist * 0.009);
         let n = 0;
         for (const [x, z, r] of flDropZones()) {
-            const steps = Math.max(16, Math.round(r / 9));
+            const steps = Math.max(24, Math.round(r / 5)); // designer 1 Dec: denser and brighter (they vanished on Cinder's dark map)
             for (let i = 0; i < steps; i++) {
                 const a = (i / steps) * Math.PI * 2 + now / 4000, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-                fx.dot(px, (0, terrain_gen_ts_1.sampleHeight)(hm, px, pz) + 1.5, pz, k * 0.7, [0.35, 1, 0.45], 0.55);
+                fx.dot(px, (0, terrain_gen_ts_1.sampleHeight)(hm, px, pz) + 1.5, pz, k * 1.1, [0.45, 1, 0.55], 0.95);
             }
             n++;
         }
@@ -12271,16 +12271,34 @@ function flDropFrame(now) {
         }
     }
 }
-function flDropClick() {
-    const g = groundAt(mouseX, mouseY);
-    if (!g)
-        return;
-    if (!flDropZoneOk(g[0], g[2])) {
-        notify("DROP POD · that ground is not yours: pick a spot inside the green rings", "warn");
-        snd.ui("error");
-        return;
+/** Designer 1 Dec (stuck in the Core on Cinder: the rings were hard to see and a click outside them did nothing):
+ *  the nearest spot inside a friendly ring to (x, z). */
+function flDropSnap(x, z) {
+    let best = null;
+    for (const [zx, zz, r] of flDropZones()) {
+        const d = Math.hypot(x - zx, z - zz), k = d > r * 0.85 ? (r * 0.85) / d : 1, px = zx + (x - zx) * k, pz = zz + (z - zz) * k, e = Math.hypot(px - x, pz - z);
+        if (!best || e < best[2])
+            best = [px, pz, e];
     }
-    send({ t: "flDrop", x: g[0], z: g[2] });
+    return best;
+}
+function flDropClick() {
+    let g = groundAt(mouseX, mouseY);
+    if (!g)
+        g = [cmd.x, 0, cmd.z]; // off the terrain (sky, map edge): the spot the map looks at
+    let x = g[0], z = g[2];
+    if (!flDropZoneOk(x, z)) {
+        const sn = flDropSnap(x, z);
+        if (!sn) {
+            notify("DROP POD · your side holds no ground to land on · Tab or LEAVE to walk out", "warn");
+            snd.ui("error");
+            return;
+        }
+        x = sn[0];
+        z = sn[1];
+        notify("DROP POD · that ground is not yours: landing at the nearest spot your side holds", "warn");
+    }
+    send({ t: "flDrop", x, z });
     snd.ui("confirm");
 }
 function flDropResult(reason) {
@@ -14186,6 +14204,8 @@ G.__ironfall = {
     flTestDrive(type, titan = false) { send({ t: "flTestDrive", type, titan }); },
     sndStats() { return { fam: snd.lastFamily, fires: snd.fireCount ?? null, samples: snd.weaponSamplesPlayed }; },
     upStats() { return { ...upStats, vg: [...flVgAll] }; },
+    flTestDie() { send({ t: "flTestKill" }); },
+    flTestDownMe() { send({ t: "flTestDownMe" }); }, // test aid // test aid: the player's pilot on foot goes down
     flTestKill(name, died) { const q = flBotsNow.find((r) => r[1] === name); if (!q) return null; flPilotKill(died ? { a: q[0], b: pilotId } : { a: pilotId, b: q[0] }); return q[0]; }, // test aid: trash talk / taunts
     feedNow() { return feedLog.slice(-6); },
     flTestGrant(pool, ids) { return progression_ui_ts_1.c7a.testGrant(pool, ids); }, // test aid: unlocks without tokens

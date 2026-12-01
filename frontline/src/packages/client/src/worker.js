@@ -977,9 +977,10 @@ ctx.onmessage = (ev) => {
                 }
                 break;
             }
-            case "flTestKill": { // Frontline test aid: the player's pilot on foot dies at once (respawn ride checks)
-                const p = sim ? sim.pilot(scen.pilotId) : undefined, s = p ? sim.idToSlot.get(p.entity) : undefined;
-                if (s !== undefined && p.state === 1) {
+            case "flTestKill": { // Frontline test aid: the player's pilot on foot dies at once (respawn ride checks); seated: its vehicle is wrecked
+                const p = sim ? sim.pilot(scen.pilotId) : undefined, s = p ? sim.idToSlot.get(p.state === 0 ? p.vehicle : p.entity) : undefined;
+                if (s !== undefined && (p.state === 1 || p.state === 0)) {
+                    sim.shield[s] = 0;
                     sim.hp[s] = 0;
                     sim.dying[sim.nDying++] = s;
                 }
@@ -1019,6 +1020,14 @@ ctx.onmessage = (ev) => {
                 sim.x[b] = sim.x[core] + sim.dirX[core] * off;
                 sim.z[b] = sim.z[core] + sim.dirZ[core] * off;
                 sim.enterShelter(p.id, sim.eid[core], p.team);
+                break;
+            }
+            case "flTestDownMe": { // test aid: the player's pilot (on foot) goes down, revivable
+                const p = sim ? sim.pilot(scen.pilotId) : undefined, s = p && p.state === 1 ? sim.idToSlot.get(p.entity) : undefined;
+                if (s !== undefined) {
+                    sim.hp[s] = 0;
+                    ctx.postMessage({ t: "log", text: `flTestDownMe ${(0, pilotkit_ts_1.kitTryDown)(sim, s, false)}` });
+                }
                 break;
             }
             case "flTestDown": // test aid: down an AI pilot by name (on foot first)
