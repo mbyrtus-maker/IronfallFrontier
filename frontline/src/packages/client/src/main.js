@@ -7777,7 +7777,7 @@ function mmTerrainCanvas(tac) {
         return mmTerrain.canvas;
     const c = document.createElement("canvas"), res = 256;
     c.width = c.height = res;
-    const img = (0, minimap_ts_1.bakeTerrain)(hm, MAP_SIZE, res, tac, RELIEF !== null); // T1: relief shading, steep ground dark
+    const img = (0, minimap_ts_1.bakeTerrain)(hm, MAP_SIZE, res, tac, RELIEF !== null, PLANET); // (designer 30 Nov: in the planet's colours) // T1: relief shading, steep ground dark
     c.getContext("2d")?.putImageData(img, 0, 0);
     mmTerrain = { canvas: c, tac };
     return c;

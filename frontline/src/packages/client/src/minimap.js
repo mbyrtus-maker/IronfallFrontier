@@ -19,13 +19,21 @@ exports.MM_COL = {
 /** Height-band ramps (low to high): field view and the dark tactical display. */
 const BANDS_FIELD = [[30, 40, 33], [44, 58, 44], [62, 76, 54], [88, 96, 66], [122, 124, 92]];
 const BANDS_TAC = [[8, 26, 30], [12, 38, 42], [18, 52, 56], [26, 68, 70], [38, 88, 88]];
+/** Designer 30 Nov: the field ramp in each planet's own ground colours (low ground to high). */
+const BANDS_PLANET = {
+    rust: [[46, 26, 18], [78, 40, 24], [116, 60, 34], [156, 86, 50], [196, 122, 76]],
+    pale: [[44, 50, 60], [70, 78, 90], [104, 112, 124], [146, 152, 164], [196, 200, 210]],
+    brume: [[22, 40, 42], [34, 58, 58], [52, 78, 74], [76, 100, 92], [108, 128, 116]],
+    cinder: [[28, 18, 16], [48, 28, 22], [70, 40, 30], [96, 58, 42], [126, 82, 60]],
+};
+exports.BANDS_PLANET = BANDS_PLANET;
 /**
  * Bakes the terrain base at `res` x `res` pixels (ImageData), smoothed so small bumps do not show. relief (T1, ruling
  * 116): a planet with mountains: a stronger hillshade, and ground too steep for vehicles (steeper than MM_STEEP_TAN)
  * drawn as dark rock so the corridors and passes read.
  */
 exports.MM_STEEP_TAN = 0.58;
-function bakeTerrain(hm, mapSize, res, tactical, relief = false) {
+function bakeTerrain(hm, mapSize, res, tactical, relief = false, planet = "") {
     const N = res, h = new Float32Array(N * N);
     for (let j = 0; j < N; j++)
         for (let i = 0; i < N; i++)
@@ -63,7 +71,7 @@ function bakeTerrain(hm, mapSize, res, tactical, relief = false) {
         if (h[k] > hi)
             hi = h[k];
     }
-    const ramp = tactical ? BANDS_TAC : BANDS_FIELD, nb = ramp.length, span = Math.max(1e-6, hi - lo);
+    const ramp = tactical ? BANDS_TAC : BANDS_PLANET[planet] ?? BANDS_FIELD, nb = ramp.length, span = Math.max(1e-6, hi - lo);
     const band = new Uint8Array(N * N);
     for (let k = 0; k < h.length; k++)
         band[k] = Math.min(nb - 1, Math.floor(((h[k] - lo) / span) * nb));
