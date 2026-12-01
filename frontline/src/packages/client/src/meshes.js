@@ -4791,10 +4791,15 @@ function kestrel() {
         decal(b, qsub([O, fc], 0.2, 0.9, 0.5, 0.78), 0.012);
         decal(b, qsub([I, fc], 0.2, 0.9, 0.5, 0.78), 0.012);
         decal(b, qz(s * (KS_NZ + 0.4), -3.4, -1.2, 1.0, 1.09, s), 0.012); // nacelle stripe above the wing
-        // main gear: a strut and a skid pad under the nacelle
-        b.set(DARK, 0);
-        rod(b, [-2.9, 0.46, nz], [-2.9, -0.14, nz], 0.045, 4);
-        b.box(-2.85, -0.17, nz, 0.3, 0.03, 0.07);
+        // hover gear (designer 1 Dec: no landing gear): two repulsor pods under the nacelle, glowing downward
+        for (const x of [-3.3, -0.4]) {
+            b.set(DARK, 0);
+            b.cyl(x, 0.2, nz, 0.2, 0.17, 0.14, 8, "y", false);
+            b.set(SK_ENG, 4);
+            b.disc(x, 0.13, nz, 0.17, 8, "y", -1);
+            b.set(SK_CORE, 4);
+            b.disc(x, 0.125, nz, 0.08, 6, "y", -1);
+        }
     });
     // recon ball under the chin: a collar, the ball, a hooded main lens and a small second eye
     b.set(STEEL, 0);
@@ -4811,10 +4816,14 @@ function kestrel() {
     b.set(P3);
     b.hull([[2.2, 0.72], [2.5, 0.62], [3.5, 0.64], [3.7, 0.78], [3.5, 0.92], [2.5, 0.94]], 0.11, 0.09, KS_GUN[2] - 0.02);
     gunAutocannon(b, KS_GUN[0], KS_GUN[1], KS_GUN[2], 1.75, 0.9);
-    // nose gear, a nose lift nozzle, the tail cone light
+    // nose repulsor pod (hover gear), a nose lift nozzle, the tail cone light
     b.set(DARK, 0);
-    rod(b, [2.9, 0.5, 0], [2.9, -0.14, 0], 0.045, 4);
-    b.box(2.95, -0.17, 0, 0.3, 0.03, 0.07);
+    b.cyl(2.9, 0.4, 0, 0.17, 0.14, 0.14, 8, "y", false);
+    b.set(SK_ENG, 4);
+    b.disc(2.9, 0.33, 0, 0.14, 8, "y", -1);
+    b.set(SK_CORE, 4);
+    b.disc(2.9, 0.325, 0, 0.065, 6, "y", -1);
+    b.set(DARK, 0);
     b.cyl(1.9, 0.32, 0, 0.24, 0.2, 0.11, 8, "y", false);
     b.set(ROCKET, 4);
     b.disc(1.9, 0.345, 0, 0.2, 8, "y", -1);
