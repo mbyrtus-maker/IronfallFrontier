@@ -66,8 +66,14 @@
       "oreDropOff": true,
       "includesUnit": "harvester",
       "docks": [
-        [-3, 6.3],
-        [3, 6.3]
+        [
+          -3,
+          6.3
+        ],
+        [
+          3,
+          6.3
+        ]
       ]
     }
   },
@@ -160,8 +166,10 @@
     "effects": {
       "pilotRespawnPoint": true,
       "pilotKitResupply": true,
-      "pilotEnergyRefill": true
-    }
+      "pilotEnergyRefill": true,
+      "retired": true
+    },
+    "_note": "Designer 1 Dec: retired (no longer built; infantry rolls out aboard every Carrier)."
   },
   {
     "id": "foundry",
@@ -184,6 +192,29 @@
         3
       ]
     }
+  },
+  {
+    "id": "factory",
+    "name": "Factory",
+    "tier": 1,
+    "cost": {
+      "ore": 260,
+      "gas": 40
+    },
+    "power": -3,
+    "hp": 3300,
+    "shield": 0,
+    "baseType": "standard",
+    "sensorRange": 0,
+    "buildTime": 45,
+    "effects": {
+      "producesTiers": [
+        1,
+        2,
+        3
+      ]
+    },
+    "_note": "Designer 1 Dec: the tank works: Lancer, Bastion, Bulwark."
   },
   {
     "id": "gun-tower",
@@ -216,7 +247,18 @@
       "rangeMultiplier": 1.2,
       "spreadMultiplier": 0.5
     },
-    "muzzles": [[3.72, 9.0, 1.85], [5.63, 9.3, 0]]
+    "muzzles": [
+      [
+        3.72,
+        9.0,
+        1.85
+      ],
+      [
+        5.63,
+        9.3,
+        0
+      ]
+    ]
   },
   {
     "id": "relay-tower",
@@ -406,7 +448,10 @@
       "pairsTwoPoints": true,
       "podFlightSeconds": 0,
       "docks": [
-        [0, 7]
+        [
+          0,
+          7
+        ]
       ]
     }
   },
@@ -501,9 +546,33 @@
       "pointStructure": true
     },
     "mounts": [
-      { "weapon": "bunker-hmg", "fromLevel": 0, "muzzle": [5.3, 1.9, 0] },
-      { "weapon": "bunker-autocannon", "fromLevel": 2, "muzzle": [5.2, 1.9, 1.4] },
-      { "weapon": "bunker-at-launcher", "fromLevel": 3, "muzzle": [5.2, 1.9, -1.4] }
+      {
+        "weapon": "bunker-hmg",
+        "fromLevel": 0,
+        "muzzle": [
+          5.3,
+          1.9,
+          0
+        ]
+      },
+      {
+        "weapon": "bunker-autocannon",
+        "fromLevel": 2,
+        "muzzle": [
+          5.2,
+          1.9,
+          1.4
+        ]
+      },
+      {
+        "weapon": "bunker-at-launcher",
+        "fromLevel": 3,
+        "muzzle": [
+          5.2,
+          1.9,
+          -1.4
+        ]
+      }
     ],
     "notes": "Doc 6: a chokepoint's pre-built bunker and the fortification level 2 bunker; holds the point's garrison (fortification garrisonSlots). Placed by the sim, never built. B1: a friendly player pilot can climb in and fire its mounts (one gunner seat per mount); mounts are fitted by the point's fortification level (fromLevel). PROPOSED."
   },
@@ -530,51 +599,165 @@
     "id": "drop-pod-sentry",
     "name": "Drop pod sentry",
     "tier": 0,
-    "cost": { "ore": 0, "gas": 0 },
+    "cost": {
+      "ore": 0,
+      "gas": 0
+    },
     "power": -1,
     "hp": 1450,
     "shield": 0,
     "baseType": "standard",
     "sensorRange": 300,
     "buildTime": 1,
-    "weapons": ["sentry-turret-gun", "sentry-cannon"],
-    "muzzles": [[2.25, 5.0, 0], [2.98, 5.12, -1.08]],
+    "weapons": [
+      "sentry-turret-gun",
+      "sentry-cannon"
+    ],
+    "muzzles": [
+      [
+        2.25,
+        5.0,
+        0
+      ],
+      [
+        2.98,
+        5.12,
+        -1.08
+      ]
+    ],
     "defence": true,
-    "effects": { "pointStructure": true },
+    "effects": {
+      "pointStructure": true
+    },
     "notes": "Ruling 130: the sentry-gun support call's body (supportCalls.sim.sentryProfile): an orbital drop capsule with a weapon head, twin rapid guns + rocket pod. Never built (point structure: placed by the sim)."
   },
   {
     "id": "fb-turret",
     "name": "Forward base turret",
     "tier": 0,
-    "cost": { "ore": 0, "gas": 0 },
+    "cost": {
+      "ore": 0,
+      "gas": 0
+    },
     "power": 0,
     "hp": 1800,
     "shield": 0,
     "baseType": "forward",
     "sensorRange": 300,
     "buildTime": 1,
-    "weapons": ["gun-tower-mg", "fb-turret-cannon"],
-    "muzzles": [[2.72, 3.83, 0.88], [4.1, 3.95, 0]],
+    "weapons": [
+      "gun-tower-mg",
+      "fb-turret-cannon"
+    ],
+    "muzzles": [
+      [
+        2.72,
+        3.83,
+        0.88
+      ],
+      [
+        4.1,
+        3.95,
+        0
+      ]
+    ],
     "defence": true,
-    "effects": { "pointStructure": true },
+    "effects": {
+      "pointStructure": true
+    },
     "notes": "Ruling 132 (FB1): one of a forward base's own turrets, unfolded by the Field Depot as it deploys (points.forwardBase.defences); the Gun Tower's autocannon in a low armoured casing whose roof petals fold back and whose head rises. Never built. Hull PROPOSED."
   },
   {
     "id": "fb-barricade",
     "name": "Forward base barricade",
     "tier": 0,
-    "cost": { "ore": 0, "gas": 0 },
+    "cost": {
+      "ore": 0,
+      "gas": 0
+    },
     "power": 0,
     "hp": 1320,
     "shield": 0,
     "baseType": "forward",
     "sensorRange": 0,
     "buildTime": 1,
-    "effects": { "pointStructure": true },
+    "effects": {
+      "pointStructure": true
+    },
     "notes": "Ruling 132 (FB1): one fold-up armour barricade segment of a forward base's arc, facing the likeliest approach (points.forwardBase.defences). Never built. Hull PROPOSED."
   },
-  {"id": "resupply-station", "name": "Repair & Resupply station", "tier": 0, "cost": {"ore": 0, "gas": 0}, "power": 0, "hp": 1600, "shield": 0, "baseType": "standard", "sensorRange": 120, "buildTime": 1, "weapons": [], "defence": false, "effects": {"pointStructure": true, "pilotEnergyRefill": true, "pilotKitResupply": true}, "notes": "Designer 21 Nov: the Repair & Resupply call-down's body: an orbital drop capsule that unfolds into a field station; repairs friendly vehicles and buildings around it and refills pilots' ammo, heat cells, energy and jetpack. Never built (placed by the sim)."},
-  {"id": "flak-turret-pod", "name": "Flak turret", "tier": 0, "cost": {"ore": 0, "gas": 0}, "power": 0, "hp": 1400, "shield": 0, "baseType": "standard", "sensorRange": 450, "buildTime": 1, "weapons": ["aa-pod-flak"], "muzzles": [[3.3, 4.9, 0.32]], "defence": true, "effects": {"pointStructure": true}, "notes": "Designer 21 Nov: the Flak turret call-down's body: a drop capsule with a twin-barrel anti-air head and a radar. Never built (placed by the sim)."},
-  {"id": "shield-pod", "name": "Shield projector", "tier": 0, "cost": {"ore": 0, "gas": 0}, "power": 0, "hp": 1000, "shield": 0, "baseType": "standard", "sensorRange": 80, "buildTime": 1, "weapons": [], "defence": false, "effects": {"pointStructure": true}, "notes": "Designer 21 Nov: the Shield barrier call-down's projector: the dome lasts while it stands. Never built (placed by the sim)."}
+  {
+    "id": "resupply-station",
+    "name": "Repair & Resupply station",
+    "tier": 0,
+    "cost": {
+      "ore": 0,
+      "gas": 0
+    },
+    "power": 0,
+    "hp": 1600,
+    "shield": 0,
+    "baseType": "standard",
+    "sensorRange": 120,
+    "buildTime": 1,
+    "weapons": [],
+    "defence": false,
+    "effects": {
+      "pointStructure": true,
+      "pilotEnergyRefill": true,
+      "pilotKitResupply": true
+    },
+    "notes": "Designer 21 Nov: the Repair & Resupply call-down's body: an orbital drop capsule that unfolds into a field station; repairs friendly vehicles and buildings around it and refills pilots' ammo, heat cells, energy and jetpack. Never built (placed by the sim)."
+  },
+  {
+    "id": "flak-turret-pod",
+    "name": "Flak turret",
+    "tier": 0,
+    "cost": {
+      "ore": 0,
+      "gas": 0
+    },
+    "power": 0,
+    "hp": 1400,
+    "shield": 0,
+    "baseType": "standard",
+    "sensorRange": 450,
+    "buildTime": 1,
+    "weapons": [
+      "aa-pod-flak"
+    ],
+    "muzzles": [
+      [
+        3.3,
+        4.9,
+        0.32
+      ]
+    ],
+    "defence": true,
+    "effects": {
+      "pointStructure": true
+    },
+    "notes": "Designer 21 Nov: the Flak turret call-down's body: a drop capsule with a twin-barrel anti-air head and a radar. Never built (placed by the sim)."
+  },
+  {
+    "id": "shield-pod",
+    "name": "Shield projector",
+    "tier": 0,
+    "cost": {
+      "ore": 0,
+      "gas": 0
+    },
+    "power": 0,
+    "hp": 1000,
+    "shield": 0,
+    "baseType": "standard",
+    "sensorRange": 80,
+    "buildTime": 1,
+    "weapons": [],
+    "defence": false,
+    "effects": {
+      "pointStructure": true
+    },
+    "notes": "Designer 21 Nov: the Shield barrier call-down's projector: the dome lasts while it stands. Never built (placed by the sim)."
+  }
 ]

@@ -19,16 +19,17 @@ console.log("enter", sim.enter(me.id, c, sim.d.tDriverSeat[sim.d.typeIds.indexOf
 run(2);
 const aboard0 = sim.tp.aboard(c).length;
 check("a commander's own Carrier is left to its ferry duty", true);
-check("a Carrier rolls out with a squad aboard", aboard0 >= 4, aboard0);
+check("a Carrier rolls out with a trooper squad and a sapper team aboard", aboard0 === 8, aboard0);
 sim.x[cs] = 1500; sim.z[cs] = 2500; run(1);
 const meNow = sim.pilots.get(me.id);
+const sq0 = F.apc.get(c).squads.slice();
 const why = AP.apcDeploy(F, sim, me.id);
 check("its driver deploys the squad where it stands", meNow.vehicle === c ? why === null : true, { why, seated: meNow.vehicle === c, state: meNow.state });
 if (meNow.vehicle !== c) { const T = sim.tp; console.log("not seated: unload directly", req("packages/sim/src/transport.js").tpUnload(sim, c, sim.x[cs], sim.z[cs], 0)); }
 run(12);
 const e = F.apc.get(c);
-check("the squad is out and marching down the lane", sim.tp.aboard(c).length === 0 && e.sent === e.squad, { aboard: sim.tp.aboard(c).length, e });
-const sq = sim.squads.get(e.squad), m0 = sq && sim.idToSlot.get(sq.members[0]);
+check("the squad is out and marching down the lane", sim.tp.aboard(c).length === 0 && e.squads.length === 0 && sq0.length === 2, { aboard: sim.tp.aboard(c).length, e, sq0 });
+const sq = sim.squads.get(sq0[0]), m0 = sq && sim.idToSlot.get(sq.members[0]);
 const p0 = m0 !== undefined ? [sim.x[m0], sim.z[m0]] : null;
 run(10);
 check("the deployed troopers move on", p0 && m0 !== undefined && Math.hypot(sim.x[m0] - p0[0], sim.z[m0] - p0[1]) > 8, { p0, now: m0 !== undefined ? [sim.x[m0], sim.z[m0]] : null });

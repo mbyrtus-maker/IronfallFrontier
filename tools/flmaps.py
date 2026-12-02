@@ -251,7 +251,7 @@ def build(planet, P):
     layer = dict(cellMetres=50, legend=P["legend"], rows=["".join(r) for r in grid])
 
     # ---- scenario
-    base0 = [("command-core", 430, 2570), ("refinery", 530, 2530), ("foundry", 430, 2430), ("barracks", 560, 2630), ("gun-tower", 540, 2460),
+    base0 = [("command-core", 430, 2570), ("refinery", 530, 2530), ("foundry", 430, 2430), ("factory", 560, 2630), ("gun-tower", 540, 2460),
              ("harvester", 580, 2490), ("harvester", 600, 2510), ("constructor", 590, 2590)]
     spawns = []
     for t, x, z in base0:

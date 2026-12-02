@@ -388,7 +388,9 @@
       "id": "bulwark-drop",
       "name": "Bulwark drop",
       "category": "supply",
-      "requires": [],
+      "requires": [
+        "tech-lab"
+      ],
       "delaySeconds": 10,
       "cooldownSeconds": 360,
       "params": {
@@ -536,7 +538,9 @@
       "id": "kestrel-drop",
       "name": "Kestrel drop",
       "category": "supply",
-      "requires": [],
+      "requires": [
+        "tech-lab"
+      ],
       "delaySeconds": 8,
       "cooldownSeconds": 300,
       "params": {

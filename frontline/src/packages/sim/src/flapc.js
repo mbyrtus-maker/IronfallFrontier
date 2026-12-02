@@ -9,6 +9,7 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 const transport_ts_1 = require("./transport.js");
+const events_ts_1 = require("./events.js");
 const MAX_SEATS = require("./data.js").MAX_SEATS;
 function rules(sim) { return sim.d.raw.constants.frontline?.apc ?? null; }
 /** Every 20 ticks. */
@@ -31,45 +32,69 @@ function apcStep(F, sim) {
     const d = sim.d, tr = d.constants.tickRate, ct = d.typeIds.indexOf(A.vehicle ?? "carrier");
     if (ct < 0)
         return;
-    const T = sim.tp;
-    for (const [vid, e] of F.apc) // gone carriers
+    const T = sim.tp, log = sim.events;
+    // designer 1 Dec ("Remove the barracks: troops are built when carriers are built"; "Carriers now carry two groups:
+    // a group of sappers and a group of troops"): every Carrier that rolls out of a building comes loaded
+    for (let n = Math.max(F.apcEv, log.next - log.count); n < log.next; n++) {
+        const i = n % log.cap;
+        if (log.kind[i] !== events_ts_1.EV.PRODUCED || log.c[i] !== ct || log.team[i] > 1)
+            continue;
+        const vid = log.b[i], vs = sim.idToSlot.get(vid);
+        if (vs === undefined || F.apc.has(vid))
+            continue;
+        const e = { next: sim.tick + A.reloadSeconds * tr, squads: [], hold: 0, built: 1 };
+        F.apc.set(vid, e);
+        loadGroups(sim, vs, vid, log.team[i], e, A);
+    }
+    F.apcEv = log.next;
+    for (const [vid] of F.apc) // gone carriers
         if (sim.idToSlot.get(vid) === undefined)
             F.apc.delete(vid);
     for (let s = 0; s < sim.hi; s++) {
         if (!sim.alive[s] || sim.etype[s] !== ct || sim.team[s] > 1 || sim.hp[s] <= 0)
             continue;
         const vid = sim.eid[s], team = sim.team[s];
-        // only pilot-driven Carriers (a player or a named AI pilot): the commander's own Carriers already ferry squads (transport.ts)
+        // pilot-driven Carriers (a player or a named AI pilot) reload; the ones built loaded deploy their groups once
         const driven = pilotDriving(F, sim, s, vid);
         if (!driven && !F.apc.has(vid))
             continue;
         let e = F.apc.get(vid);
         if (!e) {
-            e = { next: sim.tick, squad: 0, sent: 0, hold: 0 };
+            e = { next: sim.tick, squads: [], hold: 0, built: 0 };
             F.apc.set(vid, e);
         }
-        const aboard = T ? T.aboard(vid).length : 0, unloading = T ? T.unloads.some((u) => u.vehicle === vid) : false;
-        // the squad that got out: on down the lane (once)
-        if (e.squad && aboard === 0 && !unloading && e.sent !== e.squad) {
-            sendDownLane(sim, e.squad, team);
-            e.sent = e.squad;
+        const aboard = T ? T.aboard(vid).length : 0, unloading = T ? T.unloads.some((u) => u.vehicle === vid) : false, loading = T ? T.loads.some((l) => l.vehicle === vid) : false;
+        // the groups that got out: on down the lane (once)
+        if (e.squads.length && aboard === 0 && !unloading && !loading) {
+            for (const q of e.squads)
+                sendDownLane(sim, q, team);
+            e.squads = [];
             e.next = Math.max(e.next, sim.tick + A.reloadSeconds * tr);
             e.hold = sim.tick + (A.homeHoldSeconds ?? 12) * tr; // a squad that just got out is not swapped for a new one on the spot
         }
-        // reload: empty, not mid-unload, and either beside a friendly refill building or the timer is up
-        if (driven && aboard === 0 && !unloading && sim.slotsLeft() >= (A.squadSize ?? 5) + 8 && (sim.tick >= e.next || (sim.tick >= e.hold && nearHome(F, sim, s, A)))) {
-            const r = sim.spawnSquad(A.squadType ?? "trooper-squad", team, sim.x[s] - 6, sim.z[s], A.squadSize ?? undefined, 2);
-            const res = (0, transport_ts_1.tpLoad)(sim, r.squadId, vid, team);
-            if (res.ok) {
-                e.squad = r.squadId;
-                e.next = sim.tick + A.reloadSeconds * tr;
-            }
+        // reload (pilot-driven): empty, not mid-unload, and either beside a friendly refill building or the timer is up
+        if (driven && aboard === 0 && !unloading && !loading && !e.squads.length && sim.slotsLeft() >= 16 && (sim.tick >= e.next || (sim.tick >= e.hold && nearHome(F, sim, s, A)))) {
+            loadGroups(sim, s, vid, team, e, A);
+            e.next = sim.tick + A.reloadSeconds * tr;
             continue;
         }
-        // an AI driver unloads by itself: enemies close, or a point its side does not hold
-        if (driven && aboard > 0 && !unloading && !sim.driverIsPlayer(s) && (enemyNear(sim, s, team, A.autoEnemyMetres) || pointNear(sim, s, team, A.autoPointMetres)))
+        // an AI driver (a named pilot, or the commander's crew of a Carrier built loaded) unloads by itself: enemies close,
+        // or a point its side does not hold
+        if ((driven ? !sim.driverIsPlayer(s) : e.built === 1) && aboard > 0 && !unloading && !loading && (enemyNear(sim, s, team, A.autoEnemyMetres) || pointNear(sim, s, team, A.autoPointMetres)))
             (0, transport_ts_1.tpUnload)(sim, vid, sim.x[s], sim.z[s], team);
     }
+}
+/** Spawns the Carrier's groups beside it (constants.frontline.apc.groups) and boards them. */
+function loadGroups(sim, s, vid, team, e, A) {
+    const G = A.groups ?? [{ type: A.squadType ?? "trooper-squad" }];
+    G.forEach((g, k) => {
+        if (sim.d.typeIds.indexOf(g.type) < 0 || sim.slotsLeft() < 8)
+            return;
+        const r = sim.spawnSquad(g.type, team, sim.x[s] - 6, sim.z[s] + (k - (G.length - 1) / 2) * 6, g.size ?? undefined, 2);
+        const res = (0, transport_ts_1.tpLoad)(sim, r.squadId, vid, team);
+        if (res.ok)
+            e.squads.push(r.squadId);
+    });
 }
 exports.apcStep = apcStep;
 /** A pilot driving a Carrier unloads its squad where it stands. null or a refusal reason. */

@@ -470,7 +470,7 @@ function cupola(b, x, y, rad, part) {
 }
 exports.KINDS = ["bike", "light", "medium", "artillery", "flak", "heavy", "siege", "air", "infantry", "economy", "structure", "tower", "mast", "silo", "extractor", "gastank", "battery", "reactor",
     "core", "factory", "pad", "dome", "bay", "carrier", "dropship", "node", "bunker", "wall", "hauler", "constructor", "fbv",
-    "barracks", "armoury", "techlab", "refinery", "uplink", "massdriver", "depot", "bgun0", "bgun1", "bgun2", "bikewreck", "scout", "rockettank", "sleg", "droppod", "fbturret", "fbwall", "mech", "gunship", "mleg", "mechb", "mlegb", "flpod", "flcrate", "fldrop", "fldropwall", "fldropbase", "flrocket", "rrstation", "aapod", "shieldpod", "objlaser", "objcloak", "objmortar", "objboost", "objtitan", "titan", "skimmer", "kestrel", "bulwark"];
+    "barracks", "armoury", "techlab", "refinery", "uplink", "massdriver", "depot", "bgun0", "bgun1", "bgun2", "bikewreck", "scout", "rockettank", "sleg", "droppod", "fbturret", "fbwall", "mech", "gunship", "mleg", "mechb", "mlegb", "flpod", "flcrate", "fldrop", "fldropwall", "fldropbase", "flrocket", "rrstation", "aapod", "shieldpod", "objlaser", "objcloak", "objmortar", "objboost", "objtitan", "titan", "skimmer", "kestrel", "bulwark", "tankworks"];
 /** P3: a hover hull section (right half, bottom up): chamfered at the top, c the chamfer. */
 const hsec = (yb, ym, yt, wb, wm, wt, c) => [[yb, wb], [ym, wm], [yt - c, wt], [yt, wt - c]];
 /** P3: a dark hover nacelle along x at side z: tapered ends, round glow plates under it (the concept's hover engines). */
@@ -5103,6 +5103,138 @@ function g2Bulwark(b) {
     rod(b, [-4.08, 3.02, -1.2], [-4.08, 3.02, 1.2], 0.025, 3);
     b.part = 0;
 }
+// ---------------------------------------------------------------- Frontline: the Factory (tank works; kind "tankworks")
+/** Tank works: the hall's centre line (z), its front (door) wall, the test pad's centre in front of the door. */
+const TW = { cz: -1.0, hw: 4.2, x0: -7.2, x1: 2.6, top: 5.2, px: 5.3, tooth: 2.45 };
+/**
+ * Frontline: the Factory (type id "factory"; the kind is "tankworks" because the kind "factory" is the Foundry's
+ * mesh). A long assembly hall under a four-bay sawtooth roof with north-light glazing, a big armoured roll-up door on
+ * the +x (roll-out) face, a turntable test pad in front of it with a bare hover-tank hull on stands under a gantry
+ * crane (a turret casting hangs from the hook), a yard along the +z side with stacked armour plate and turret
+ * castings, and a squat heat-exchanger chimney at the back of the yard.
+ */
+function tankworks() {
+    const b = new MeshBuilder();
+    b.grit = exports.GRIT;
+    plinth(b, 8.0, 6.0);
+    hall(b, TW.x0, TW.x1, TW.hw, 0.5, TW.top, 0.4, WALL, TW.cz);
+    // sawtooth roof: four bays, the glazed vertical faces look toward the roll-out side
+    for (let i = 0; i < 4; i++) {
+        const xa = TW.x0 + i * TW.tooth, xb = xa + TW.tooth;
+        b.set(CON);
+        b.hull([[xa + 0.05, TW.top - 0.05], [xb, TW.top - 0.05], [xb, TW.top + 1.55]], TW.hw - 0.25, TW.hw - 0.25, TW.cz);
+        b.set(GLASS, 0);
+        decal(b, qx(xb, TW.cz - 3.6, TW.cz + 3.6, TW.top + 0.3, TW.top + 1.35, 1), 0.014);
+    }
+    doorX(b, TW.x1, TW.cz - 2.9, TW.cz + 2.9, 0.5, 4.3, 5);
+    b.mirrored((s) => { b.set([1, 1, 1], 2); b.box(-2.3, 4.45, TW.cz + s * (TW.hw + 0.02), 4.4, 0.16, 0.04); });
+    // turntable test pad with a bare hover-tank hull on stands
+    b.set(STEEL, 0);
+    b.cyl(TW.px, 0.5, TW.cz, 2.45, 2.35, 0.14, 12, "y", false);
+    b.set(CON, 0);
+    b.disc(TW.px, 0.64, TW.cz, 2.35, 12, "y", 1);
+    b.set(GUN, 0);
+    b.loft([
+        [TW.px - 1.9, hsec(1.0, 1.3, 1.75, 0.85, 1.05, 0.85, 0.12)],
+        [TW.px + 1.1, hsec(0.95, 1.3, 1.75, 0.9, 1.05, 0.85, 0.12)],
+        [TW.px + 1.95, hsec(1.15, 1.3, 1.42, 0.65, 0.8, 0.6, 0.05)],
+    ], [2], TW.cz);
+    b.set(DARK, 0);
+    b.disc(TW.px - 0.3, 1.757, TW.cz, 0.55, 8, "y", 1); // open turret ring
+    for (const x of [-1.2, 1.0])
+        b.box(TW.px + x, 0.82, TW.cz, 0.12, 0.18, 0.95); // stands
+    // gantry crane over the pad: four posts, two runway beams, the bridge girder with a trolley, a turret casting on the hook
+    b.set(STEEL, 0);
+    for (const z of [-3.1, 3.1]) {
+        for (const x of [-2.0, 2.0])
+            b.box(TW.px + x, 3.05, TW.cz + z, 0.14, 2.55, 0.14);
+        b.box(TW.px, 5.72, TW.cz + z, 2.3, 0.14, 0.18);
+    }
+    b.set(HAZARD, 0);
+    b.box(TW.px + 0.2, 6.08, TW.cz, 0.22, 0.22, 3.4);
+    b.set(DARK, 0);
+    b.box(TW.px + 0.2, 5.76, TW.cz - 0.2, 0.3, 0.12, 0.35);
+    rod(b, [TW.px + 0.2, 5.65, TW.cz - 0.2], [TW.px + 0.2, 4.2, TW.cz - 0.2], 0.04, 3);
+    b.set(GUN, 0);
+    b.cyl(TW.px + 0.2, 3.5, TW.cz - 0.2, 0.75, 0.6, 0.55, 8, "y", false, Math.PI / 8);
+    b.disc(TW.px + 0.2, 4.05, TW.cz - 0.2, 0.6, 8, "y", 1, Math.PI / 8);
+    b.disc(TW.px + 0.2, 3.5, TW.cz - 0.2, 0.75, 8, "y", -1, Math.PI / 8);
+    // yard along the +z side: stacked armour plate, turret castings, the squat heat-exchanger chimney
+    for (let i = 0; i < 4; i++) {
+        b.set(i % 2 ? GUN : STEEL, 0);
+        b.box(0.6 + (i % 2) * 0.12, 0.6 + i * 0.2, 4.55 - (i % 2) * 0.08, 1.3, 0.09, 0.8);
+    }
+    b.set(STEEL, 0);
+    b.cyl(-2.2, 0.5, 4.6, 0.8, 0.62, 0.6, 8, "y", false);
+    b.disc(-2.2, 1.1, 4.6, 0.62, 8, "y", 1);
+    stack(b, -6.1, 0.5, 4.5, 1.1, 3.4);
+    b.set(CON2, 0);
+    b.box(-4.3, 1.3, 4.5, 0.7, 0.8, 0.9); // exchanger block
+    G2(() => g2Tankworks(b));
+    return b.build([0, 0, 0], 0, 0);
+}
+/** The Factory's near detail: glazing bars and lit panes, door frame and sign, windows, pad markings, crane and yard fittings. */
+function g2Tankworks(b) {
+    // roof: lit panes and glazing bars on each bay, a ridge cap
+    for (let i = 0; i < 4; i++) {
+        const xb = TW.x0 + (i + 1) * TW.tooth, Q = qx(xb, TW.cz - 3.6, TW.cz + 3.6, TW.top + 0.3, TW.top + 1.35, 1);
+        b.set(WARMWIN, 4);
+        decal(b, qsub(Q, 0.02 + ((i * 3) % 5) * 0.16, 0.16 + ((i * 3) % 5) * 0.16, 0.08, 0.92), 0.03);
+        b.set(GUN, 0);
+        for (let k = 1; k < 6; k++)
+            decal(b, qsub(Q, k / 6 - 0.008, k / 6 + 0.008, 0, 1), 0.045);
+        b.box(xb - 0.06, TW.top + 1.57, TW.cz, 0.1, 0.04, TW.hw - 0.2);
+    }
+    // front wall: door frame header with a team-lit sign, warning lamps, a personnel door; pilasters on the side walls
+    sign(b, qx(TW.x1, TW.cz - 2.2, TW.cz + 2.2, 4.5, 5.05, 1), 5);
+    door(b, qx(TW.x1, TW.cz + 3.3, TW.cz + 4.0, 0.5, 2.3, 1));
+    beacon(b, TW.x1 + 0.1, 4.3, TW.cz - 3.4, AMBER);
+    b.mirrored((s) => {
+        const zw = TW.cz + s * TW.hw;
+        b.set(CON2);
+        for (const x of [-6.9, -4.5, -2.1, 0.3, 2.3])
+            b.box(x, 2.75, zw, 0.22, 2.25, 0.1);
+        winRow(b, qz(zw, -6.5, -0.1, 2.6, 3.7, s), 5, (k) => ((k + (s > 0 ? 1 : 0)) % 3 === 0 ? WARMWIN : null), 0.6);
+    });
+    grille(b, qx(TW.x0, TW.cz - 2.0, TW.cz + 2.0, 2.4, 3.6, -1), 5);
+    // pad: hazard ring segments, a centre mark, guide lines from the door
+    for (let k = 0; k < 8; k++) {
+        const a0 = (k / 8) * Math.PI * 2 + 0.1, a1 = a0 + 0.42, P = (a, r) => [TW.px + Math.cos(a) * r, 0.64, TW.cz + Math.sin(a) * r];
+        b.set(k % 2 ? BLACK : HAZARD, 0);
+        b.poly([P(a0, 1.95), P(a1, 1.95), P(a1, 2.25), P(a0, 2.25)].map((p) => [p[0], p[1] + 0.014, p[2]]), [TW.px, 0, TW.cz]);
+    }
+    b.set(MARK, 0);
+    b.mirrored((s) => decal(b, qy(0.5, TW.x1 + 0.1, TW.px - 2.5, TW.cz + s * 2.6 - 0.07, TW.cz + s * 2.6 + 0.07, 1), 0.014));
+    // crane: floodlights on the runway beams, a beacon on the bridge, cross braces on the door-side posts
+    for (const z of [-3.1, 3.1]) {
+        flood(b, [TW.px - 0.9, 5.5, TW.cz + z * 0.93], [0.2, -1, -Math.sign(z) * 0.5]);
+        b.set(GUN, 0);
+        rod(b, [TW.px - 2.0, 0.6, TW.cz + z], [TW.px - 0.6, 5.6, TW.cz + z], 0.05, 3);
+        rod(b, [TW.px + 2.0, 0.6, TW.cz + z], [TW.px + 0.6, 5.6, TW.cz + z], 0.05, 3);
+    }
+    beacon(b, TW.px + 0.2, 6.3, TW.cz + 3.0, AMBER);
+    b.set(GUN, 0);
+    b.cyl(TW.px + 0.9, 3.72, TW.cz - 0.2, 0.11, 0.11, 0.9, 6, "x", true); // the casting's gun stub
+    // hull on the pad: a lit weld seam, the nacelle stubs
+    b.set(STEEL, 0);
+    b.mirrored((s) => b.box(TW.px - 0.3, 1.08, TW.cz + s * 1.02, 1.3, 0.14, 0.12));
+    // yard: chains on the plate stack, a second casting, a third upturned, crates, a pipe run from the chimney to the hall
+    b.set(DARK, 0);
+    for (const x of [-0.2, 1.5])
+        b.box(x, 0.93, 4.5, 0.04, 0.44, 0.9);
+    b.set(GUN, 0);
+    b.cyl(-0.9, 0.5, 5.0, 0.6, 0.48, 0.45, 8, "y", false);
+    b.disc(-0.9, 0.95, 5.0, 0.48, 8, "y", 1);
+    b.set(BLACK, 0);
+    b.disc(-2.2, 1.1, 4.6, 0.36, 6, "y", 1);
+    crates(b, 3.3, 4.2, 3);
+    pipe(b, -4.3, 2.4, TW.cz + TW.hw, 2.1, "z", 0.2);
+    pipe(b, -6.1, 1.6, TW.cz + TW.hw, 1.4, "z", 0.16);
+    grille(b, qz(5.4, -4.9, -3.7, 0.7, 1.9, 1), 4);
+    b.set([1, 1, 1], 3);
+    b.disc(-6.1, 4.18, 4.5, 0.9, 8, "y", 1); // heat glow in the chimney mouth
+    ladder(b, TW.x0 - 0.02, TW.cz + 3.4, 0.5, 5.2);
+}
 /**
  * Ruling 108: the Salvo rocket tank after Battlezone's Wolverine: a medium hover hull, a low turret carrying two boxed
  * missile pods on its sides (a 2 x 2 grid of lit tube mouths each; the salvo fires one missile from each pod) and a
@@ -9329,6 +9461,7 @@ function buildKindRaw(k) {
         case "reactor": return reactor();
         case "core": return core();
         case "factory": return factory();
+        case "tankworks": return tankworks(); // Frontline: the Factory (type id "factory"; the kind "factory" is the Foundry)
         case "pad": return pad();
         case "dome": return dome();
         case "bay": return bay();
@@ -10068,6 +10201,7 @@ function kindFor(typeId, armourClass, structure) {
         ["fb-turret", "fbturret"], ["fb-barricade", "fbwall"], // ruling 132
         ["mech", "mech"], // Frontline: the bipedal mech
         ["gunship", "gunship"], // Frontline: the rocket gunship
+        ["factory", "tankworks"], // Frontline: the Factory (tank works); NOT the kind "factory", which is the Foundry's mesh
         ["bulwark", "bulwark"], // Frontline: the super-heavy twin-cannon tank
         ["skimmer", "skimmer"], ["kestrel", "kestrel"], // Frontline: the canopied hover bike, the interceptor / recon jet
     ]);
@@ -10201,7 +10335,7 @@ exports.MUZZLES = {
     silo: [{ pts: [[0, 9, 0]], turret: false }], extractor: [{ pts: [[0, 10, 0]], turret: false }], gastank: [{ pts: [[0, 8, 0]], turret: false }],
     battery: [{ pts: [[1.7, 4.75, -0.82], [1.7, 4.75, 0.82], [1.7, 5.5, -0.82], [1.7, 5.5, 0.82], [1.7, 4.75, 0], [1.7, 5.5, 0]], turret: true }],
     reactor: [{ pts: [[-1.5, 8, 0]], turret: false }],
-    core: [{ pts: [[0, 9, 0]], turret: false }], factory: [{ pts: [[0, 6.5, 0]], turret: false }], pad: [{ pts: [[0, 2, 0]], turret: false }],
+    core: [{ pts: [[0, 9, 0]], turret: false }], factory: [{ pts: [[0, 6.5, 0]], turret: false }], tankworks: [{ pts: [[0, 6.5, 0]], turret: false }], pad: [{ pts: [[0, 2, 0]], turret: false }],
     dome: [{ pts: [[0, 5.6, 0]], turret: false }], bay: [{ pts: [[0, 6, 0]], turret: false }],
     carrier: [{ pts: [[2.4, 2.6, 0]], turret: true }], dropship: [{ pts: [[3.8, 0.6, 0]], turret: false }],
     barracks: [{ pts: [[0, 4.5, 0]], turret: false }], armoury: [{ pts: [[0, 5.6, 0]], turret: false }], techlab: [{ pts: [[0, 6, 0]], turret: false }], refinery: [{ pts: [[0, 8, 0]], turret: false }],
@@ -10243,7 +10377,7 @@ exports.COCKPITS = {
     hauler: { driver: [0.3, 2.3, 0] }, constructor: { driver: [0.3, 2.3, 0] }, fbv: { driver: [0.3, 2.3, 0] }, // P3: the same cab
     structure: { driver: null }, tower: { driver: null }, mast: { driver: null },
     silo: { driver: null }, extractor: { driver: null }, gastank: { driver: null }, battery: { driver: null }, reactor: { driver: null },
-    core: { driver: null }, factory: { driver: null }, pad: { driver: null }, dome: { driver: null }, bay: { driver: null },
+    core: { driver: null }, factory: { driver: null }, tankworks: { driver: null }, pad: { driver: null }, dome: { driver: null }, bay: { driver: null },
     node: { driver: null }, bunker: { driver: null }, wall: { driver: null }, bgun0: { driver: null }, bgun1: { driver: null }, bgun2: { driver: null }, sleg: { driver: null }, mleg: { driver: null }, mlegb: { driver: null }, flpod: { driver: null }, flrocket: { driver: null }, flcrate: { driver: null },
     barracks: { driver: null }, armoury: { driver: null }, techlab: { driver: null }, refinery: { driver: null }, uplink: { driver: null }, massdriver: { driver: null }, depot: { driver: null },
     carrier: { driver: [0.15, 2.9 + CUPOLA_H / 2, 0] }, // C8: roof cupola at the data's driver zone

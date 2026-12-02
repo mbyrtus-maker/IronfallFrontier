@@ -105,7 +105,7 @@
     "weapons": [],
     "squadSize": 1,
     "producedAt": [
-      "foundry"
+      "factory"
     ],
     "mainWeapon": "lancer-laser-cannon"
   },
@@ -131,15 +131,14 @@
       "trooper-rifle"
     ],
     "squadSize": 5,
-    "producedAt": [
-      "barracks"
-    ],
+    "producedAt": [],
     "squadSpacing": 2,
     "weaponMuzzle": [
       0.9,
       1.16,
       0.14
-    ]
+    ],
+    "_producedNote": "Designer 1 Dec: no Barracks: squads roll out aboard every Carrier (sim flapc.ts)."
   },
   {
     "id": "sapper-team",
@@ -163,9 +162,7 @@
       "sapper-rocket"
     ],
     "squadSize": 3,
-    "producedAt": [
-      "barracks"
-    ],
+    "producedAt": [],
     "squadSpacing": 10,
     "kitWeapons": [
       "sapper-demo-charge"
@@ -174,7 +171,8 @@
       0.9,
       1.16,
       0.14
-    ]
+    ],
+    "_producedNote": "Designer 1 Dec: no Barracks: squads roll out aboard every Carrier (sim flapc.ts)."
   },
   {
     "id": "bastion",
@@ -242,7 +240,7 @@
     "weapons": [],
     "squadSize": 1,
     "producedAt": [
-      "foundry"
+      "factory"
     ],
     "mainWeapon": "bastion-main-cannon"
   },
@@ -309,7 +307,7 @@
     "weapons": [],
     "squadSize": 1,
     "producedAt": [
-      "foundry"
+      "factory"
     ],
     "mainWeapon": "bulwark-twin-cannon"
   },
@@ -536,7 +534,7 @@
     "name": "Carrier",
     "category": "combat",
     "armourClass": "medium",
-    "tier": 2,
+    "tier": 1,
     "cp": 2,
     "cost": {
       "ore": 200,
@@ -591,7 +589,7 @@
       },
       {
         "role": "passenger",
-        "count": 6,
+        "count": 8,
         "canFire": false
       }
     ],
@@ -1211,7 +1209,7 @@
     "name": "Kestrel",
     "category": "combat",
     "armourClass": "air",
-    "tier": 2,
+    "tier": 3,
     "cp": 3,
     "cost": {
       "ore": 200,

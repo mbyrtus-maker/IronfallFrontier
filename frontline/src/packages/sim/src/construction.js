@@ -71,7 +71,7 @@ class Construction {
         this.tPointStructure = new Uint8Array(nt);
         blds.forEach((b, i) => {
             const t = units.length + i, e = (b.effects ?? {});
-            this.tBuildable[t] = e.onePerMission === true || e.forwardBaseCore === true || e.pointStructure === true ? 0 : 1; // fix-qa2: point structures are placed by the sim
+            this.tBuildable[t] = e.onePerMission === true || e.forwardBaseCore === true || e.pointStructure === true || e.retired === true ? 0 : 1; // designer 1 Dec: retired (the Barracks) // fix-qa2: point structures are placed by the sim
             if (e.pointStructure === true)
                 this.tPointStructure[t] = 1;
             if (typeof e.maxPlanetGravity === "number" && gravityG > e.maxPlanetGravity + 1e-9)
@@ -545,7 +545,7 @@ exports.Construction = Construction;
 function buildTypesForPoint(data, pointType) {
     return data.buildings.filter((b) => {
         const e = b.effects ?? {};
-        if (e.onePerMission === true || e.forwardBaseCore === true || e.pointStructure === true)
+        if (e.onePerMission === true || e.forwardBaseCore === true || e.pointStructure === true || e.retired === true)
             return false; // designer 16 Nov: barricades, control nodes and point bunkers are placed by the sim, never in the build menu
         return (Array.isArray(b.pointTypes) ? b.pointTypes : ["citadel-site"]).includes(pointType);
     }).map((b) => b.id);

@@ -955,6 +955,7 @@ function onWorkerMsg(ev) {
             flEconSeen(m.fl?.econ ?? null);
             flObjSeen(m.fl?.obj ?? null);
             flApcNow = m.fl?.apc ?? null;
+            flVreqSeen(m.fl?.vreq ?? null);
             flSquadNotice();
             flDownedEnts = new Set(flBotsNow.filter((q) => q[5] === "downed" && q[7]).map((q) => q[7])); // + downed human squadmates (flDownedFrame)
             onSnap(m);
@@ -970,6 +971,18 @@ function onWorkerMsg(ev) {
         case "log":
             console.log(m.text);
             break;
+        case "flVreqRes": {
+            const n = m.type ? (typeName[cd.typeIds.indexOf(m.type)] ?? m.type).toUpperCase() : "";
+            if (m.reason === null)
+                notify(`REQUEST · ${n} queued · the AI builds it and brings it to you`, "good");
+            else if (m.reason === "cancelled")
+                notify("REQUEST · cancelled", "info");
+            else if (m.reason !== "none") {
+                notify(`REQUEST · ${n} · ${m.reason === "alreadyRequested" ? "you already have one on the way (cancel it in the J menu)" : m.reason === "noBuilding" ? "your side has no building that makes it" : m.reason === "queueFull" ? "every queue that makes it is full" : m.reason}`, "warn");
+                snd.ui("error");
+            }
+            break;
+        }
         case "flDeployRes":
             if (m.reason)
                 notify(m.reason === "empty" ? "NO SQUAD ABOARD · one boards by your Core or Barracks, or in a while" : `DEPLOY · ${m.reason}`, "warn");
@@ -4914,6 +4927,14 @@ function toggleProdAny() {
     snd.ui("click");
 }
 function prodAnyQueue(i) {
+    if (isFrontline()) { // designer 1 Dec: J request
+        const t = flReqRowsNow()[i]?.t;
+        if (t !== undefined) {
+            send({ t: "flVreq", type: cd.typeIds[t] });
+            snd.ui("click");
+        }
+        return;
+    }
     const r = prodRowsNow()[i];
     if (!r)
         return;
@@ -4965,7 +4986,53 @@ function prodAnyRally(now, force = false) {
         rallyMe.set(id, pt);
     }
 }
+// ------------------------------------------------------------------ designer 1 Dec: J request (Frontline): the side's AI builds a vehicle and drives it to you
+let flVreqNow = null, flVreqPhase = -1, lastFlReqRows = [];
+function flReqRowsNow() {
+    const own = rendered.filter((e) => e.team === 0 && cd.tStructure[e.type]), out = [];
+    for (let t = 0; t < cd.unitCount; t++) {
+        if (cd.tStructure[t] || cd.tDriverSeat[t] < 0 || cd.tPilot[t] || cd.tSquadSize[t] > 1 || cd.tCostOre[t] + cd.tCostGas[t] <= 0 || (cd.raw?.units?.[t]?.category ?? "combat") !== "combat")
+            continue;
+        const makers = own.filter((e) => cd.tProduces[e.type].includes(t));
+        const made = cd.typeIds.map((_, bt) => bt).filter((bt) => cd.tStructure[bt] && cd.tProduces[bt].includes(t)).map((bt) => typeName[bt]);
+        const tierOk = !tierReason(cd.tTier[t]);
+        const afford = !teamRes || (teamRes.ore >= cd.tCostOre[t] && teamRes.gas >= cd.tCostGas[t]);
+        out.push({ t, ok: makers.length > 0, note: !makers.length ? `needs a ${made[0] ?? "building"}` : !tierOk ? `waits: ${tierReason(cd.tTier[t])}` : !afford ? "waits for ore / gas" : "" });
+    }
+    out.sort((a, b) => (b.ok ? 1 : 0) - (a.ok ? 1 : 0) || cd.tTier[a.t] - cd.tTier[b.t] || a.t - b.t);
+    return lastFlReqRows = out;
+}
+function flReqHtml() {
+    const rows = flReqRowsNow(), R = flVreqNow;
+    let h = `<div class="ph">REQUEST A VEHICLE · J<span class="x" data-act="close">×</span></div>`;
+    h += `<div class="note">your side's AI builds it (it waits in the queue if it cannot be built yet), crews it and brings it to you</div>`;
+    if (R) {
+        const n = typeName[R.t] ?? "vehicle";
+        const st = R.phase === 0 ? `queued${R.place ? ` · #${R.place} in line` : ""}${R.hold === 1 ? " · waiting for ore / gas" : R.hold === 5 ? " · waiting for the tech" : ""}` : R.phase === 1 ? `on its way · ${R.dist} m` : `here · F to board · held ${R.left} s`;
+        h += `<div class="ph2">YOUR REQUEST · ${n.toUpperCase()} · ${st} <span class="pa" data-act="vrCancel" data-b="0">CANCEL</span></div>`;
+    }
+    h += `<div class="opts">` + rows.slice(0, 18).map((r, i) => `<div class="opt ${r.ok ? "" : "no"}" data-act="pa" data-b="0" data-i="${i}"><span class="k">${i < 9 ? i + 1 : ""}</span><span class="n">${typeName[r.t]}${roleSpan(r.t)}</span><span class="c">${cd.tCostOre[r.t]} ore · ${cd.tCostGas[r.t]} gas · ${(PROD.buildTicks[cd.tTier[r.t]] * dt).toFixed(0)} s · T${cd.tTier[r.t]}</span>${r.note ? `<small${r.ok ? ' class="w"' : ""}>${r.note}</small>` : ""}</div>`).join("") + `</div>`;
+    h += `<div class="note">1-9 or click: request · one at a time (a new one replaces a vehicle waiting for you) · keep moving · J / Esc close</div>`;
+    return h;
+}
+/** Per HUD update: notices as the request moves on. */
+function flVreqSeen(R) {
+    const ph = R ? R.phase : -1;
+    if (ph !== flVreqPhase && R) {
+        const n = (typeName[R.t] ?? "vehicle").toUpperCase();
+        if (ph === 1)
+            notify(`REQUEST · your ${n} rolled out with an AI crew · on its way to you (${R.dist} m)`, "good");
+        else if (ph === 2) {
+            notify(`REQUEST · your ${n} is here · F to board it (held for you ${R.left} s)`, "good");
+            snd.ui("confirm");
+        }
+    }
+    flVreqPhase = ph;
+    flVreqNow = R;
+}
 function prodAnyHtml(v, now) {
+    if (isFrontline())
+        return flReqHtml();
     const rows = prodRowsNow(), bs = prodBuildings().sort((a, b) => a.dist - b.dist);
     let h = `<div class="ph">PRODUCTION · J<span class="x" data-act="close">×</span></div>`;
     if (!bs.length)
@@ -5424,6 +5491,10 @@ document.addEventListener("click", (e) => {
     }
     else if (a === "paRally")
         prodAnyToggleRally();
+    else if (a === "vrCancel") {
+        send({ t: "flVreq" });
+        snd.ui("click");
+    }
     else if (a === "bcancel")
         cancelSite(b);
     else if (a === "bpt") {

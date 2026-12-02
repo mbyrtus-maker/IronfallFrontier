@@ -20,9 +20,9 @@ function shoot(b, bits, ticks = 60) {
     for (let k = 0; k < ticks; k++) { sim.gYaw[i] = 0; sim.gPitch[i] = 0; sim.gFire[i] = bits; const p0 = sim.pN; sim.step(); }
     return before;
 }
-const bar = find("barracks");
+const bar = find("factory");
 const [pb, rb] = man(bar);
-check("a Barracks can be manned", rb.ok, rb);
+check("a Factory can be manned", rb.ok, rb);
 let fired = 0; const i = bar * MS;
 for (let k = 0; k < 60; k++) { sim.gYaw[i] = 0; sim.gFire[i] = 1; const cd0 = sim.cooldown[bar * MM]; sim.step(); if (sim.cooldown[bar * MM] > cd0 + 1e-6) fired++; }
 check("from its roof the pilot fires its own slot 1 (LMB)", fired > 3, { shots: fired });

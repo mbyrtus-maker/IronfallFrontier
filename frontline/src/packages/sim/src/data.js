@@ -1056,7 +1056,7 @@ function compileData(data, planetId) {
             hackTicks: typeof hackS === "number" ? Math.round(hackS * tr) : 0,
             energyMax: cnum("pilot.energy.max"), refillRadius: cnum("pilot.energy.refillRadiusMetres"), refillPerTick: cnum("pilot.energy.refillPerSecond") / tr,
             jumpSpeed: cnum("pilot.jumpSpeed"), sprintMul: cnum("pilot.sprintSpeedMultiplier"), crouchMul: cnum("pilot.crouchSpeedMultiplier"),
-            jetThrust: cnum("pilot.jetpack.thrustAcceleration"), jetMaxRise: cnum("pilot.jetpack.maxRiseSpeed"),
+            jetThrust: cnum("pilot.jetpack.thrustAcceleration"), jetForwardMul: typeof getPath(raw, "pilot.jetpack.forwardSpeedMultiplier") === "number" ? getPath(raw, "pilot.jetpack.forwardSpeedMultiplier") : 1, jetAirDecel: typeof getPath(raw, "pilot.jetpack.airDecelerationMultiplier") === "number" ? getPath(raw, "pilot.jetpack.airDecelerationMultiplier") : 1, jetMaxRise: cnum("pilot.jetpack.maxRiseSpeed"),
             jetFreeBurnSeconds: cnum("pilot.jetpackBurnSecondsHalcyon") / gravityG, // doc 12: long burns in low gravity, short in high
             jetRechargePerTick: cnum("pilot.jetpack.freeBurnRechargePerSecond") / tr, jetEnergyPerSecond: cnum("pilot.jetpack.energyPerSecond"),
             fallSafe: cnum("pilot.fallDamage.safeSpeed"), fallPerSpeed: cnum("pilot.fallDamage.perMetrePerSecond"), brakedDescent: cnum("pilot.jetpack.brakedDescentSpeed"),

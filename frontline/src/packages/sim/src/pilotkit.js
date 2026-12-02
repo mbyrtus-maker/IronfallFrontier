@@ -578,7 +578,7 @@ function kitPilotVelocity(sim, s, wx, wz, out) {
         return;
     }
     const vx = sim.velX[s], vz = sim.velZ[s], dx = wx - vx, dz = wz - vz;
-    const rate = (wx * wx + wz * wz >= vx * vx + vz * vz ? R.accel : R.decel) * sim.d.dt;
+    const rate = (wx * wx + wz * wz >= vx * vx + vz * vz ? R.accel : R.decel * (sim.airborne[s] !== 0 ? sim.d.crew.jetAirDecel : 1)) * sim.d.dt; // designer 1 Dec: momentum carries in the air
     const l2 = dx * dx + dz * dz;
     if (l2 <= rate * rate) {
         out[0] = wx;

@@ -361,7 +361,10 @@
       "maxRiseSpeed": 6,
       "freeBurnRechargePerSecond": 0.5,
       "energyPerSecond": 10,
-      "brakedDescentSpeed": 8
+      "brakedDescentSpeed": 8,
+      "forwardSpeedMultiplier": 1.9,
+      "airDecelerationMultiplier": 0.3,
+      "_doc_forward": "Designer 1 Dec ('more forward momentum'): on-foot speed x this while the jet burns, and in the air the pilot sheds speed at decel x airDecelerationMultiplier (momentum carries)."
     },
     "fallDamage": {
       "safeSpeed": 23,
@@ -680,7 +683,7 @@
       "command-core",
       "reactor",
       "refinery",
-      "barracks",
+      "factory",
       "foundry",
       "gun-tower"
     ],
@@ -892,7 +895,8 @@
         "lancer",
         "lancer",
         "dart",
-        "trooper-squad"
+        "carrier",
+        "lancer"
       ],
       "2": [
         "bastion",
@@ -902,7 +906,7 @@
         "lancer",
         "carrier",
         "wasp",
-        "sapper-team",
+        "carrier",
         "bastion",
         "hammer"
       ],
@@ -912,7 +916,9 @@
         "bastion",
         "salvo",
         "strider",
-        "flak"
+        "flak",
+        "bulwark",
+        "kestrel"
       ]
     },
     "counters": [
@@ -921,7 +927,8 @@
         "minSeen": 1,
         "units": [
           "flak",
-          "strider"
+          "strider",
+          "kestrel"
         ],
         "perSeen": 1
       },
@@ -940,7 +947,7 @@
         "units": [
           "bastion",
           "salvo",
-          "sapper-team",
+          "carrier",
           "wasp"
         ],
         "perSeen": 1
@@ -964,7 +971,7 @@
     },
     "baseBuildOrder": {
       "production": [
-        "barracks",
+        "factory",
         "foundry"
       ],
       "tech": [
@@ -974,7 +981,7 @@
       ]
     },
     "fallbackUnits": [
-      "trooper-squad"
+      "carrier"
     ],
     "harvestersWanted": 7,
     "maxQueuedPerBuilding": 1,
@@ -1293,8 +1300,8 @@
       "extraProducersAtFraction": 0.6,
       "producers": {
         "foundry": 3,
-        "barracks": 2,
-        "air-pad": 1
+        "air-pad": 1,
+        "factory": 2
       }
     },
     "aiPilots": {
@@ -2327,14 +2334,22 @@
       }
     },
     "apc": {
-      "_doc": "Designer 1 Dec: the Carrier is an APC (sim flapc.ts).",
+      "_doc": "Designer 1 Dec: the Carrier is an APC (sim flapc.ts). Every Carrier built rolls out with its groups aboard (no Barracks); a pilot-driven one reloads them at the Core / Factory or after reloadSeconds.",
       "vehicle": "carrier",
       "squadType": "trooper-squad",
       "squadSize": 5,
       "reloadSeconds": 75,
       "homeMetres": 180,
       "autoEnemyMetres": 110,
-      "autoPointMetres": 70
+      "autoPointMetres": 70,
+      "groups": [
+        {
+          "type": "trooper-squad"
+        },
+        {
+          "type": "sapper-team"
+        }
+      ]
     },
     "interceptors": [
       "kestrel"

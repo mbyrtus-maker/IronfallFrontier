@@ -5158,7 +5158,7 @@ class Sim {
      * the team can no longer pay waits there (hold "resources"). The unit caps are checked when it
      * is finished (it waits until they allow it).
      */
-    addToQueue(buildingId, unitId, team, by = -1) {
+    addToQueue(buildingId, unitId, team, by = -1, waitOk = false) {
         const d = this.d, pr = d.production;
         if (!pr)
             return this.rej("productionOff");
@@ -5179,8 +5179,8 @@ class Sim {
             return this.rej("notProducer");
         if (d.tAir[t] && this.weather !== null && this.weather.e.grounded)
             return this.rej("weatherGrounded"); // wave 2 D: ash fall
-        if (!this.tierOpen(this.team[bs], d.tTier[t]))
-            return this.rej("tierLocked");
+        if (!waitOk && !this.tierOpen(this.team[bs], d.tTier[t]))
+            return this.rej("tierLocked"); // (designer 1 Dec: a J request waits in the queue instead: HOLD_TIER)
         // ruling 56: NO vehicle licences: production is never gated by a player's profile
         if (d.tAir[t] && !d.aircraftAllowed)
             return this.rej("noAtmosphere"); // w2c: doc 12, no atmosphere: no gunships or dropships
@@ -5195,8 +5195,8 @@ class Sim {
         // ruling 24: an item the team cannot afford now is refused (nothing charged, nothing queued); an accepted item is
         // still paid when it STARTS, and waits at the front with HOLD_RESOURCES if the stock has been spent by then
         const team0 = this.team[bs];
-        if (this.ore[team0] + 1e-9 < d.tCostOre[t] || this.gas[team0] + 1e-9 < d.tCostGas[t])
-            return this.rej("cannotAfford");
+        if (!waitOk && (this.ore[team0] + 1e-9 < d.tCostOre[t] || this.gas[team0] + 1e-9 < d.tCostGas[t]))
+            return this.rej("cannotAfford"); // (a J request waits: HOLD_RESOURCES at the front)
         if (this.isInfantrySquad(t)) { // ruling 65: squads per Barracks, counting the squads already queued
             let queued = 0;
             for (const q2 of this.prod.values()) {
@@ -8156,6 +8156,8 @@ class Sim {
         }
         if (this.tp && d.tAir[t] && !ctl && this.aiDriven(s) && (0, transport_ts_1.tpWantsLand)(this, s))
             landing = true; // w2e: an AI Mule lands to board or unload infantry
+        if (d.tAir[t] && !ctl && this.fkit && this.fkit.vreq.length && this.fkit.vreq.some((r) => r.vid === this.eid[s] && r.phase === 1 && r.landing) && this.aiDriven(s))
+            landing = true; // designer 1 Dec: a requested aircraft sets down beside the pilot who asked for it
         if (hasGoal && this.nav && !ctl && !(pilotT && this.airborne[s] !== exports.AIR_GROUND)) {
             // s6: ground units drive along a path around slopes and structures (open ground: the goal itself)
             const k = d.tMove[t]; // W1: movement class
@@ -8958,6 +8960,8 @@ class Sim {
         const stc = this.stance[s] & 3, moving = this.stanceT[s] !== 0;
         if (this.airborne[s] === exports.AIR_GROUND)
             speed *= stc === exports.ST_PRONE || moving ? c.proneMul : stc === exports.ST_CROUCH ? c.crouchMul : (f & exports.PC_SPRINT) ? c.sprintMul : 1;
+        else if ((f & exports.PC_JET) && (this.jetFuel[s] > 0 || this.energy[s] > 0))
+            speed *= c.jetForwardMul; // designer 1 Dec: the jet drives you forward
         const th = this.ctlThrust[s], st = this.ctlStrafe[s], kv = pilotkit_ts_1.KIT_VEL;
         // S12 (pilotkit.ts): acceleration / deceleration towards the wanted velocity instead of full speed in one tick
         (0, pilotkit_ts_1.kitPilotVelocity)(this, s, (fx * th - fz * st) * speed, (fz * th + fx * st) * speed, kv);

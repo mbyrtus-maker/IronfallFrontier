@@ -4,6 +4,7 @@ exports.FKit = void 0;
 exports.fkitRules = fkitRules;
 const data_ts_1 = require("./data.js");
 const events_ts_1 = require("./events.js");
+const flvreq_ts_1 = require("./flvreq.js");
 const flapc_ts_1 = require("./flapc.js");
 const flobj_ts_1 = require("./flobj.js");
 const flbots_ts_1 = require("./flbots.js");
@@ -124,6 +125,10 @@ class FKit {
     boostObj = -1;
     /** Designer 1 Dec: Carrier APCs (flapc.ts): vehicle id -> {next, squad, sent}. */
     apc = new Map();
+    apcEv = 0;
+    /** Designer 1 Dec: J vehicle requests (flvreq.ts) and the event cursor they read PRODUCED from. */
+    vreq = [];
+    vreqEv = 0;
     objInited = false;
     constructor(sim) {
         this.sim = sim;
@@ -1157,6 +1162,8 @@ class FKit {
             this.mountStep(sim); // designer 29 Nov: grade weapons
         if (sim.lanes)
             (0, flapc_ts_1.apcStep)(this, sim); // designer 1 Dec: the Carrier is an APC
+        if (sim.tick % 10 === 5)
+            (0, flvreq_ts_1.vreqStep)(this, sim); // designer 1 Dec: J requests
         if (sim.lanes)
             (0, flobj_ts_1.objStep)(this, sim);
         if (this.bots)
