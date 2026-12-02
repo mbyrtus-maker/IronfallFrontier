@@ -308,7 +308,9 @@ class P1Sound {
                     const p = this.posOf(e.a);
                     if (!this.every(`cargo:${e.a}:${e.flags}`, 600))
                         break;
-                    this.cue(e.flags & 1 ? "cargo-in" : e.flags & 2 ? "cargo-out" : e.flags & 4 ? "sling-hook" : "sling-drop", p);
+                    if (e.flags & 3)
+                        break; // designer 1 Dec: troopers boarding / leaving a transport are silent
+                    this.cue(e.flags & 4 ? "sling-hook" : "sling-drop", p);
                     break;
                 }
                 case K.WEATHER:
