@@ -2454,6 +2454,18 @@ function flEconSeen(e) {
         flEconKey = key;
         flRenderPicker(); // the armory's buttons follow the credits
     }
+    else if (key !== flEconKey && flPanelOpen && started) { // the in-game loadout panel
+        const gradesChanged = key.slice(key.indexOf("|")) !== flEconKey.slice(flEconKey.indexOf("|"));
+        flEconKey = key;
+        if (gradesChanged) { // a purchase: the cards change
+            const pe = $("flKitPanel"), top = pe ? pe.scrollTop : 0;
+            flRenderPanel();
+            if (pe)
+                pe.scrollTop = top;
+        }
+        else
+            flCrBigUpdate(); // credits ticking up: just the counter (re-rendering every second ate clicks)
+    }
 }
 const FL_GRADE_VEHICLES = ["bastion", "bulwark", "lancer", "dart", "skimmer", "hammer", "salvo", "flak", "strider", "mech", "wasp", "kestrel", "gunship", "carrier", "mule"];
 const ROMAN = ["", "I", "II", "III", "IV", "V"];
@@ -2474,7 +2486,7 @@ function flArmoryHtml() {
         const perks = (G.vehiclePerks?.[id] ?? []).map((p, i) => withW(p, i + 2)); // designer 29 Nov: each vehicle's own perk (and any weapon) per grade
         cards += btn(`vehicle:${id}`, unitName(id), g, cost(G.vehicleCost, g), `+${Math.round(G.vehicleDamagePerGrade * 100)}% damage, −${Math.round(G.vehicleArmourPerGrade * 100)}% damage taken per grade, plus its own perk, for every ${unitName(id)} on your team`, g < G.max ? perks[g - 1] ?? null : null, perks.slice(0, g - 1));
     }
-    return `<div class="lo"><div class="lo-group"><div class="lo-g">Armory · ₵${e.cr}${e.behind ? " · <span style=\"color:#ffd23c\">behind: +25% credits</span>" : ""}</div><div class="lo-step"><div class="lo-h"><span class="lo-l">Upgrade</span><span class="lo-c">Grades I–V</span><span class="lo-hint">credits from kills, objectives and time · your gear is yours, vehicle grades are your team's · reset each match</span></div><div class="lo-row">${cards}</div></div></div></div>`;
+    return `<div class="lo"><div class="lo-group"><div class="lo-g">Armory · <b style="color:#ffd23c;font-size:1.25em">₵${e.cr}</b>${e.behind ? " · <span style=\"color:#ffd23c\">behind: +25% credits</span>" : ""}</div><div class="lo-step"><div class="lo-h"><span class="lo-l">Upgrade</span><span class="lo-c">Grades I–V</span><span class="lo-hint">credits from kills, objectives and time · your gear is yours, vehicle grades are your team's · reset each match</span></div><div class="lo-row">${cards}</div></div></div></div>`;
 }
 function flRenderPicker() {
     let el = $("flKit");
@@ -2928,7 +2940,9 @@ function flRenderPanel() {
     }
     const here = flAtCore();
     el.style.display = "block";
-    el.innerHTML = `<div class="where" style="margin:0 0 8px;padding:4px 8px;font-size:12px;border-left:3px solid ${here ? "#7dff9a" : "#ffd23c"};text-align:left">${here ? "AT THE COMMAND CORE · changes apply at once" : "AWAY FROM BASE · you can look, but changes need your Command Core"}</div>`
+    // designer 1 Dec ("when buying upgrades make it easier to see your total cash"): a big credit counter pinned to the top
+    const crBar = flEconNow ? `<div id="flCrBig" style="position:sticky;top:-14px;z-index:2;margin:-14px -18px 10px;padding:8px 18px;background:rgba(12,18,20,0.96);border-bottom:2px solid #ffd23c;display:flex;align-items:baseline;justify-content:center;gap:12px">${flCrBigInner()}</div>` : "";
+    el.innerHTML = crBar + `<div class="where" style="margin:0 0 8px;padding:4px 8px;font-size:12px;border-left:3px solid ${here ? "#7dff9a" : "#ffd23c"};text-align:left">${here ? "AT THE COMMAND CORE · changes apply at once" : "AWAY FROM BASE · you can look, but changes need your Command Core"}</div>`
         + flPickerHtml() + `<button id="flConfirm" style="margin:10px auto 2px;display:block;padding:10px 34px;font:700 15px var(--mono, monospace);letter-spacing:1px;color:#0b1214;background:#7dff9a;border:0;border-radius:4px;cursor:pointer">CONFIRM LOADOUT</button><div class="note2">K or Esc to close · opens here at the Command Core when you deploy or respawn</div>`;
     el.querySelector("#flConfirm")?.addEventListener("click", (ev) => { ev.stopPropagation(); flConfirmLoadout(); });
 }
@@ -2936,6 +2950,23 @@ function flRenderPanel() {
  * Designer 21 Nov: the loadout picker screen at the Command Core: it opens by itself when the match starts (after the
  * opening cinematic) and after every respawn; CONFIRM LOADOUT sends the kit (applied at the Core) and closes it.
  */
+let flCrShown = null, flCrDelta = 0, flCrAt = 0; // designer 1 Dec: the big credit counter
+function flCrBigInner() {
+    const cr = flEconNow ? flEconNow.cr : 0;
+    if (flCrShown !== null && cr !== flCrShown) {
+        flCrDelta = cr - flCrShown;
+        flCrAt = performance.now();
+    }
+    flCrShown = cr;
+    const fresh = flCrDelta && performance.now() - flCrAt < 2500;
+    const dl = fresh && flCrDelta < 0 ? `<span style="font-size:16px;color:#ff8a70">−₵${-flCrDelta}</span>` : ""; // (spending shows; the steady trickle in does not)
+    return `<span style="font:600 12px var(--mono, monospace);letter-spacing:2px;color:#cfc7a0">YOUR CREDITS</span><span style="font:800 30px var(--mono, monospace);color:#ffd23c;text-shadow:0 0 10px rgba(255,210,60,0.45)">₵${cr}</span>${dl}${flEconNow?.behind ? `<span style="font:600 12px var(--mono, monospace);color:#ffd23c">· behind: +25% credits</span>` : ""}`;
+}
+function flCrBigUpdate() {
+    const b = $("flCrBig");
+    if (b)
+        b.innerHTML = flCrBigInner();
+}
 let flCorePickShown = false;
 function flCorePickFrame() {
     if (flCorePickShown || !started || !isFrontline() || cine || !me || dead() || pauseOn || matchLocked())
@@ -8781,6 +8812,33 @@ function enemyCore() {
     coreSource = seen ? "drawn" : listed ? "snapshot" : "scenario";
     return { id: seen ? seen.id : listed ? listed.id : 0, x: seen ? seen.x : listed ? listed.x : sp.x, z: seen ? seen.z : listed ? listed.z : sp.z, alive: !!m && (m.eliminated & 2) === 0 };
 }
+/** Designer 1 Dec: a momentum bar across the top of the HUD: yours fills blue from the middle to the left, theirs red to the right. */
+let momKey = "";
+function momentumBar() {
+    let el = $("momBar");
+    const pv = started ? latestPoints() : null;
+    if (!pv || !teamRes) {
+        if (el)
+            el.style.display = "none";
+        return;
+    }
+    if (!el) {
+        el = document.createElement("div");
+        el.id = "momBar";
+        el.style.cssText = "position:fixed;left:0;right:0;top:0;height:13px;z-index:30;pointer-events:none;background:rgba(8,12,14,0.55);border-bottom:1px solid rgba(255,255,255,0.12)";
+        el.innerHTML = `<div id="momUs" style="position:absolute;right:50%;top:0;bottom:0;width:0;background:linear-gradient(90deg,rgba(79,216,255,0.35),#4fd8ff);box-shadow:0 0 8px #4fd8ff;transition:width .4s"></div><div id="momThem" style="position:absolute;left:50%;top:0;bottom:0;width:0;background:linear-gradient(90deg,#ff5a42,rgba(255,90,66,0.35));box-shadow:0 0 8px #ff5a42;transition:width .4s"></div><div style="position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:#e8e4d4"></div><div id="momTxt" style="position:absolute;left:50%;top:0;line-height:13px;transform:translateX(-50%);padding:0 8px;background:#0b1113;z-index:1;font:700 9px var(--mono, monospace);letter-spacing:2px;color:#cfd8d6;white-space:nowrap"></div>`;
+        document.body.appendChild(el);
+    }
+    el.style.display = "block";
+    const h = (0, c2_ts_1.strategicHud)(pv), us = Math.round(h.momentum * 100), them = Math.round(h.enemyMomentum * 100);
+    const key = `${us}|${them}`;
+    if (key === momKey)
+        return;
+    momKey = key;
+    $("momUs").style.width = `${us / 2}%`;
+    $("momThem").style.width = `${them / 2}%`;
+    $("momTxt").innerHTML = us > them ? `<span style="color:#4fd8ff">MOMENTUM · YOURS ${us}%</span>` : them > us ? `<span style="color:#ff7a62">MOMENTUM · HEGEMONY ${them}%</span>` : "MOMENTUM · EVEN";
+}
 function stratTopbar() {
     const pv = latestPoints();
     if (!pv || !teamRes)
@@ -10196,6 +10254,7 @@ function updateHud(now, frameDt) {
     // ---- top bar: stockpile, pilot reserve (C11: in place of Command Points), units (both views)
     const units = rendered.filter((e) => e.team === 0 && !cd.tStructure[e.type] && !cd.tPilot[e.type]).length;
     const eh = teamRes ? (0, c2_ts_1.econHud)(teamRes.ore, teamRes.gas, views.length ? views[views.length - 1].mining : null) : null;
+    momentumBar(); // designer 1 Dec
     const tb = teamRes && eh ? `<span${eh.oreFull ? ' style="color:#ffd23c"' : ""}>${eh.ore.replace(/^ORE (\d+)/, "ORE <b>$1</b>")}</span><span${eh.gasFull ? ' style="color:#ffd23c"' : ""}>${eh.gas.replace(/^GAS (\d+)/, "GAS <b>$1</b>")}</span>${(0, c11_ts_1.pilotHud)(teamRes.pilots).html}<span>UNITS <b>${units}</b></span>${flEconNow ? `<span class="crTop" title="Your credits: spend them on grades at your Command Core (K)">CREDITS <b>₵${flEconNow.cr}</b>${flEconNow.bounty ? ` · bounty ₵${flEconNow.bounty}` : ""}${flEconNow.behind ? " · +25%" : ""}</span>` : ""}${c9NoGasTop()}${stratTopbar()}` : "";
     if ($("topbar").dataset.h !== tb) {
         $("topbar").innerHTML = tb;
@@ -12438,6 +12497,24 @@ function inOwnField(e) {
  */
 const OUT_POLE = { x: 0.1, z: 0, top: 8.75, foot: 2.1 }; // (meshes.ts OUTPOST: hoist offset from the pole, hoist y raised / lowered)
 const outStats = { drawn: 0 };
+const OUT_KINDS = ["outpost", "outpost2", "outpost3", "outpost4"];
+let outVar = null;
+/** A point's variety: the point-symmetric pairs in turn, the two of a pair different (all four in use on six points). */
+function outVariant(s) {
+    if (!outVar || outVar.n !== ptStatics.length) {
+        const keys = [];
+        for (const q of ptStatics)
+            if (q.type === "chokepoint") {
+                const a = `${Math.round(q.x)},${Math.round(q.z)}`, b = `${Math.round(3000 - q.x)},${Math.round(3000 - q.z)}`, k = a < b ? a : b;
+                if (!keys.includes(k))
+                    keys.push(k);
+            }
+        keys.sort();
+        outVar = { n: ptStatics.length, keys };
+    }
+    const a = `${Math.round(s.x)},${Math.round(s.z)}`, b = `${Math.round(3000 - s.x)},${Math.round(3000 - s.z)}`;
+    return Math.max(0, outVar.keys.indexOf(a < b ? a : b)) * 2 + (a < b ? 0 : 1); // each of a pair its own, all four in use
+}
 function flOutposts(now) {
     outStats.drawn = 0;
     if (!isFrontline() || !kindBuf.has("outpost"))
@@ -12447,7 +12524,9 @@ function flOutposts(now) {
             continue;
         const m = ptModels[s.index], gy = (0, terrain_gen_ts_1.sampleHeight)(hm, s.x, s.z), yaw = Math.atan2(1500 - s.z, 1500 - s.x);
         const owner = m ? m.owner : -1, ct = m ? m.captureTeam : -1, prog = m ? m.progress : 0;
-        flInstT("outpost", s.x, gy, s.z, yaw, yaw, teamIndex(owner));
+        // designer 1 Dec: four varieties; mirrored points (point symmetry) get the same one, neighbours differ
+        const v = OUT_KINDS[outVariant(s) % OUT_KINDS.length];
+        flInstT(kindBuf.has(v) ? v : "outpost", s.x, gy, s.z, yaw, yaw, teamIndex(owner));
         // the flag: the holder's at the top; being taken: it comes down, then the capturer's goes up
         let team = owner, h = owner >= 0 ? 1 : 0;
         if (ct >= 0 && prog > 0 && ct !== owner) {

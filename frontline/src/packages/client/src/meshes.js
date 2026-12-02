@@ -470,7 +470,7 @@ function cupola(b, x, y, rad, part) {
 }
 exports.KINDS = ["bike", "light", "medium", "artillery", "flak", "heavy", "siege", "air", "infantry", "economy", "structure", "tower", "mast", "silo", "extractor", "gastank", "battery", "reactor",
     "core", "factory", "pad", "dome", "bay", "carrier", "dropship", "node", "bunker", "wall", "hauler", "constructor", "fbv",
-    "barracks", "armoury", "techlab", "refinery", "uplink", "massdriver", "depot", "bgun0", "bgun1", "bgun2", "bikewreck", "scout", "rockettank", "sleg", "droppod", "fbturret", "fbwall", "mech", "gunship", "mleg", "mechb", "mlegb", "flpod", "flcrate", "fldrop", "fldropwall", "fldropbase", "flrocket", "rrstation", "aapod", "shieldpod", "objlaser", "objcloak", "objmortar", "objboost", "objtitan", "titan", "skimmer", "kestrel", "bulwark", "tankworks", "outpost", "outflag"];
+    "barracks", "armoury", "techlab", "refinery", "uplink", "massdriver", "depot", "bgun0", "bgun1", "bgun2", "bikewreck", "scout", "rockettank", "sleg", "droppod", "fbturret", "fbwall", "mech", "gunship", "mleg", "mechb", "mlegb", "flpod", "flcrate", "fldrop", "fldropwall", "fldropbase", "flrocket", "rrstation", "aapod", "shieldpod", "objlaser", "objcloak", "objmortar", "objboost", "objtitan", "titan", "skimmer", "kestrel", "bulwark", "tankworks", "outpost", "outflag", "outpost2", "outpost3", "outpost4"];
 /** P3: a hover hull section (right half, bottom up): chamfered at the top, c the chamfer. */
 const hsec = (yb, ym, yt, wb, wm, wt, c) => [[yb, wb], [ym, wm], [yt - c, wt], [yt, wt - c]];
 /** P3: a dark hover nacelle along x at side z: tapered ends, round glow plates under it (the concept's hover engines). */
@@ -5336,26 +5336,7 @@ function outpost() {
             opPod(b, ...opP(q + a, OPH.ring));
         opPlinth(b, q + 31.5, q + 58.5, 2);
     }
-    // the flag mast: a hex footing with a team ring, three buttress fins, a slim tapered pylon, ring guides, a lit tip
-    b.set(CON2, 0);
-    b.cyl(OP.poleX, -0.4, OP.poleZ, 1.0, 0.9, 0.75, 6, "y", false);
-    b.disc(OP.poleX, 0.35, OP.poleZ, 0.9, 6, "y", 1);
-    b.set([1, 1, 1], 2);
-    b.cyl(OP.poleX, 0.06, OP.poleZ, 0.985, 0.96, 0.14, 6, "y", false);
-    b.set(STEEL, 0);
-    for (let k = 0; k < 3; k++) {
-        const m = b.mark();
-        b.hull([[-0.12, 0.35], [-0.78, 0.35], [-0.78, 0.5], [-0.12, 1.5]], 0.05, 0.05);
-        b.rotY(m, (k / 3) * Math.PI * 2 + Math.PI / 3);
-    }
-    b.set(OP_MAST, 0);
-    b.cyl(OP.poleX, 0.35, OP.poleZ, 0.13, 0.05, 8.35, 6, "y", false);
-    b.set(DARK, 0);
-    for (const y of [3.2, 5.9, 8.45])
-        b.cyl(OP.poleX, y, OP.poleZ, 0.17, 0.17, 0.07, 6, "y", true);
-    b.set(OP_LIT, 4);
-    b.cyl(OP.poleX, 8.7, OP.poleZ, 0.05, 0.11, 0.12, 6, "y", false);
-    b.cyl(OP.poleX, 8.82, OP.poleZ, 0.11, 0.01, OP.poleTop - 8.82, 6, "y", false);
+    opMast(b);
     G2(() => g2Outpost(b));
     return b.build([0, 0, 0], 0, 0);
 }
@@ -5400,11 +5381,334 @@ function g2Outpost(b) {
     b.poly([W(0.4, -0.12, 2.693), W(0.4, 0.12, 2.693), W(1.7, 0.12, 2.556), W(1.7, -0.12, 2.556)], W(1, 0, 4));
     for (const w of [-0.8, 0.8])
         b.poly([W(0.4, w - 0.05, 0.115), W(0.4, w + 0.05, 0.115), W(1.8, w + 0.05, 0.115), W(1.8, w - 0.05, 0.115)], W(1, w, -1));
+    opMastG2(b);
+}
+/** The capture point's flag mast at (OP.poleX, OP.poleZ), shared by all four outpost variants. */
+function opMast(b) {
+    // the flag mast: a hex footing with a team ring, three buttress fins, a slim tapered pylon, ring guides, a lit tip
+    b.set(CON2, 0);
+    b.cyl(OP.poleX, -0.4, OP.poleZ, 1.0, 0.9, 0.75, 6, "y", false);
+    b.disc(OP.poleX, 0.35, OP.poleZ, 0.9, 6, "y", 1);
+    b.set([1, 1, 1], 2);
+    b.cyl(OP.poleX, 0.06, OP.poleZ, 0.985, 0.96, 0.14, 6, "y", false);
+    b.set(STEEL, 0);
+    for (let k = 0; k < 3; k++) {
+        const m = b.mark();
+        b.hull([[-0.12, 0.35], [-0.78, 0.35], [-0.78, 0.5], [-0.12, 1.5]], 0.05, 0.05);
+        b.rotY(m, (k / 3) * Math.PI * 2 + Math.PI / 3);
+    }
+    b.set(OP_MAST, 0);
+    b.cyl(OP.poleX, 0.35, OP.poleZ, 0.13, 0.05, 8.35, 6, "y", false);
+    b.set(DARK, 0);
+    for (const y of [3.2, 5.9, 8.45])
+        b.cyl(OP.poleX, y, OP.poleZ, 0.17, 0.17, 0.07, 6, "y", true);
+    b.set(OP_LIT, 4);
+    b.cyl(OP.poleX, 8.7, OP.poleZ, 0.05, 0.11, 0.12, 6, "y", false);
+    b.cyl(OP.poleX, 8.82, OP.poleZ, 0.11, 0.01, OP.poleTop - 8.82, 6, "y", false);
+}
+/** The mast's near detail. */
+function opMastG2(b) {
     // mast: the halyard track on the flag side, a service box on the footing
     b.set(DARK, 0);
     rod(b, [OP.poleX + OP.hoistDX + 0.04, 8.4, OP.poleZ], [OP.poleX + OP.hoistDX + 0.07, 1.2, OP.poleZ], 0.012, 3);
     b.set(GUN, 0);
     b.box(OP.poleX + 0.45, 0.5, OP.poleZ - 0.4, 0.16, 0.15, 0.12);
+}
+/** Moves everything added since mark m by (x, z) after turning it by yaw about the y axis (model +x toward +z). */
+function opPlace(b, m, yaw, x, z) {
+    b.rotY(m, yaw);
+    for (let i = m; i < b.d.length; i += exports.VERTEX_FLOATS) {
+        b.d[i] += x;
+        b.d[i + 2] += z;
+    }
+}
+/** A cable tray / low wall along the ring from a0 to a1 with a lit crest, an emitter pylon at each end. */
+function opTray(b, a0, a1, n) {
+    for (const a of [a0 - 5, a1 + 5])
+        opPod(b, ...opP(a, OPH.ring));
+    for (let i = 0; i < n; i++) {
+        const p0 = opP(a0 + ((a1 - a0) * i) / n, OP.R), p1 = opP(a0 + ((a1 - a0) * (i + 1)) / n, OP.R);
+        b.set(DARK, 0);
+        opWall(b, p0, p1, 0.34, 0.26, -0.4, 0.3);
+        b.set(OP_LIT, 4);
+        opWall(b, vlerp([p0[0], p0[1], 0], [p1[0], p1[1], 0], 0.06), vlerp([p0[0], p0[1], 0], [p1[0], p1[1], 0], 0.94), 0.06, 0.04, 0.3, 0.35);
+    }
+}
+/** A comm spire at [x, z]: a square tapered lattice-less pylon with a team collar, two antenna yards and a lit tip. */
+function opSpire(b, x, z, y0, h) {
+    b.set(STEEL, 0);
+    b.cyl(x, y0, z, 0.5, 0.36, 0.6, 4, "y", false, Math.PI / 4);
+    b.set(OP_MAST, 0);
+    b.cyl(x, y0 + 0.6, z, 0.3, 0.07, h - 0.9, 4, "y", false, Math.PI / 4);
+    b.set([1, 1, 1], 2);
+    b.cyl(x, y0 + 0.6, z, 0.36, 0.33, 0.2, 4, "y", false, Math.PI / 4);
+    b.set(DARK, 0);
+    for (const [f, w] of [[0.55, 0.9], [0.78, 0.55]]) {
+        b.box(x, y0 + h * f, z, 0.04, 0.04, w);
+        b.box(x, y0 + h * f + 0.18, z + w, 0.03, 0.2, 0.03);
+        b.box(x, y0 + h * f + 0.18, z - w, 0.03, 0.2, 0.03);
+    }
+    b.set(OP_LIT, 4);
+    b.cyl(x, y0 + h - 0.3, z, 0.07, 0.12, 0.1, 4, "y", false, Math.PI / 4);
+    b.cyl(x, y0 + h - 0.2, z, 0.12, 0.01, 0.2, 4, "y", false, Math.PI / 4);
+}
+/**
+ * Frontline: capture point variant 2 ("outpost2"), the relay station: a raised deck in the +x +z quadrant carrying two
+ * comm spires and a big tilted dish, a generator block in the opposite quadrant, cable trays with emitter pylons in
+ * the other two. Same mast, corridors and plaza as "outpost".
+ */
+function outpost2() {
+    const b = new MeshBuilder();
+    b.grit = exports.GRIT;
+    // the raised deck: a sloped-sided slab with a team edge band, a ramp toward the plaza
+    b.set(CON2, 0);
+    b.loft([[4.8, hsec(-0.4, 0.4, 0.9, 4.3, 4.3, 4.0, 0.25)], [13.4, hsec(-0.4, 0.4, 0.9, 4.3, 4.3, 4.0, 0.25)]], [2], 9.1);
+    b.set([1, 1, 1], 2);
+    b.mirrored((s) => decal(b, qz(9.1 + s * 4.3, 5.2, 13.0, 0.25, 0.4, s), 0.015));
+    decal(b, qx(4.8, 5.3, 12.9, 0.25, 0.4, -1), 0.015);
+    opSpire(b, 6.6, 11.6, 0.9, 7.2);
+    opSpire(b, 11.9, 6.3, 0.9, 5.6);
+    // the dish: a pedestal and yoke, the bowl (both faces), a feed on three struts
+    b.set(STEEL, 0);
+    b.cyl(10.2, 0.9, 10.2, 0.75, 0.55, 1.3, 6, "y", false);
+    b.set(GUN, 0);
+    b.box(10.2, 2.35, 10.2, 0.3, 0.2, 0.9);
+    const m = b.mark(), N = 10, RD = 2.3, DD = 0.75;
+    for (let i = 0; i < N; i++) {
+        const a0 = (i / N) * Math.PI * 2, a1 = ((i + 1) / N) * Math.PI * 2, P = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
+        b.set(P2, 0);
+        b.poly([P(a0, 0.3, 0), P(a1, 0.3, 0), P(a1, RD, DD), P(a0, RD, DD)], [0, -3, 0]);
+        b.set(P3, 0);
+        b.poly([P(a0, 0.3, -0.05), P(a1, 0.3, -0.05), P(a1, RD, DD - 0.05), P(a0, RD, DD - 0.05)], [0, 5, 0]);
+    }
+    b.set(DARK, 0);
+    b.disc(0, 0.01, 0, 0.3, N, "y", 1);
+    for (let k = 0; k < 3; k++)
+        rod(b, [Math.cos(k * 2.094) * 1.6, 0.52, Math.sin(k * 2.094) * 1.6], [0, 1.7, 0], 0.03, 3);
+    b.set(OP_LIT, 4);
+    b.box(0, 1.72, 0, 0.1, 0.1, 0.1);
+    b.rotZ(m, 0.75, 0, 0);
+    for (let i = m; i < b.d.length; i += exports.VERTEX_FLOATS)
+        b.d[i + 1] += 2.9;
+    opPlace(b, m, -Math.PI * 0.25, 10.2, 10.2);
+    // generator block in the opposite quadrant: a finned housing with a team band, a lit vent, two short stacks
+    const g = b.mark();
+    b.set(WALL);
+    b.loft([[-2.4, hsec(-0.4, 1.2, 2.4, 1.7, 1.7, 1.5, 0.3)], [2.4, hsec(-0.4, 1.2, 2.4, 1.7, 1.7, 1.5, 0.3)]], [2]);
+    b.set([1, 1, 1], 2);
+    b.mirrored((s) => decal(b, qz(s * 1.7, -2.1, 2.1, 1.5, 1.75, s), 0.015));
+    b.set(DARK, 0);
+    b.mirrored((s) => { for (let i = 0; i < 5; i++)
+        b.box(-1.6 + i * 0.8, 0.7, s * 1.72, 0.12, 0.55, 0.1); });
+    b.set(OP_LIT, 4);
+    decal(b, qx(2.4, -0.9, 0.9, 0.5, 1.5, 1), 0.015);
+    for (const x of [-1.4, 0]) {
+        b.set(STEEL, 0);
+        b.cyl(x, 2.4, 0.5, 0.36, 0.3, 0.9, 6, "y", false);
+        b.set(BLACK, 0);
+        b.disc(x, 3.3, 0.5, 0.3, 6, "y", 1);
+    }
+    opPlace(b, g, Math.PI * 0.75, -8.6, -8.6);
+    opPod(b, -5.6, -9.6);
+    opPod(b, -9.6, -5.6);
+    opTray(b, 122, 148, 2);
+    opTray(b, 302, 328, 2);
+    opMast(b);
+    G2(() => {
+        opMastG2(b);
+        railing(b, [[5.1, 0.9, 12.8], [13.1, 0.9, 12.8], [13.1, 0.9, 5.4]], 0.9, false, GUN, false);
+        b.set(HAZARD, 0);
+        decal(b, qy(0.9, 5.0, 5.3, 6.0, 12.2, 1), 0.015);
+        b.set(DARK, 0);
+        rod(b, [6.6, 1.2, 11.6], [10.2, 1.0, 10.2], 0.05, 3); // cable runs on the deck
+        rod(b, [11.9, 1.2, 6.3], [10.2, 1.0, 10.2], 0.05, 3);
+        beacon(b, 13.0, 0.9, 12.7, RED);
+        whip(b, -8.6, 2.0, -8.6, 1.6);
+    });
+    return b.build([0, 0, 0], 0, 0);
+}
+/** A habitat capsule lying along its own x, centre height y: a faceted tube with tapered ends, a team window strip, a hatch, cradles. */
+function opCapsule(b, x, z, yaw, len, r, y, cradle = true) {
+    const m = b.mark(), R8 = Math.PI / 8, f = r * Math.cos(R8);
+    b.set(WALL);
+    b.cyl(-len / 2, y, 0, r, r, len, 8, "x", false, R8);
+    b.set(WALL2);
+    b.cyl(len / 2, y, 0, r, r * 0.55, 0.7, 8, "x", false, R8);
+    b.disc(len / 2 + 0.7, y, 0, r * 0.55, 8, "x", 1, R8);
+    b.cyl(-len / 2 - 0.7, y, 0, r * 0.55, r, 0.7, 8, "x", false, R8);
+    b.disc(-len / 2 - 0.7, y, 0, r * 0.55, 8, "x", -1, R8);
+    b.set([1, 1, 1], 2);
+    b.mirrored((s) => decal(b, qz(s * f, -len / 2 + 0.4, len / 2 - 0.4, y - 0.12, y + 0.3, s), 0.015));
+    b.set([0.09, 0.1, 0.1], 0);
+    decal(b, qx(len / 2 + 0.7, -0.4, 0.4, y - r * 0.4, y + r * 0.3, 1), 0.015);
+    b.set(DARK, 0);
+    for (const k of [-0.28, 0.28])
+        b.cyl(len * k, y, 0, r * 1.03, r * 1.03, 0.16, 8, "x", false, R8); // hoops
+    if (cradle) {
+        b.set(CON2, 0);
+        for (const k of [-0.3, 0.3])
+            b.box(len * k, y - r * 0.85 - 0.2, 0, 0.3, r * 0.15 + 0.2, r * 0.75);
+    }
+    opPlace(b, m, yaw, x, z);
+}
+/**
+ * Frontline: capture point variant 3 ("outpost3"), the barracks pods: three habitat capsules stacked as a pyramid in
+ * the -x -z quadrant and two side by side with a connecting tube in the +x +z quadrant, a marked landing pad in the
+ * +x -z quadrant, a supply locker row and pylons in the fourth. Same mast, corridors and plaza as "outpost".
+ */
+function outpost3() {
+    const b = new MeshBuilder();
+    b.grit = exports.GRIT;
+    const T = Math.PI * 0.75, d = Math.SQRT1_2;
+    // the stack: two capsules on cradles, a third on top between them
+    for (const o of [-1.75, 1.75])
+        opCapsule(b, -9.4 + o * d, -9.4 + o * d, T, 4.6, 1.6, 1.35);
+    opCapsule(b, -9.4, -9.4, T, 4.0, 1.5, 3.95, false);
+    // the pair: two shorter capsules side by side, a connecting tube, a porch light pylon
+    for (const o of [-1.8, 1.8])
+        opCapsule(b, 9.3 + o * d, 9.3 + o * d, T, 3.6, 1.45, 1.2);
+    b.set(STEEL, 0);
+    const tm = b.mark();
+    b.cyl(-1.0, 1.2, 0, 0.6, 0.6, 2.0, 6, "x", false);
+    opPlace(b, tm, Math.PI * 0.25, 9.3, 9.3);
+    opPod(b, 5.4, 9.2);
+    opPod(b, 9.2, 5.4);
+    // landing pad: a low octagonal slab, a team ring, approach marks, corner lights
+    b.set(CON2, 0);
+    b.cyl(9.0, -0.4, -9.0, 4.3, 4.1, 0.55, 8, "y", false, Math.PI / 8);
+    b.set(CON, 0);
+    b.disc(9.0, 0.15, -9.0, 4.1, 8, "y", 1, Math.PI / 8);
+    b.set([1, 1, 1], 2);
+    for (let i = 0; i < 8; i++) {
+        const a0 = (i / 8) * Math.PI * 2 + 0.12, a1 = ((i + 1) / 8) * Math.PI * 2 - 0.12, P = (a, r) => [9.0 + Math.cos(a) * r, 0.165, -9.0 + Math.sin(a) * r];
+        b.poly([P(a0, 2.6), P(a1, 2.6), P(a1, 2.95), P(a0, 2.95)], [9, -1, -9]);
+    }
+    b.set(MARK, 0);
+    b.poly([[8.0, 0.165, -9.0], [9.0, 0.165, -10.0], [10.0, 0.165, -9.0], [9.0, 0.165, -8.0]].map(([x, y, z]) => [x, y, z]), [9, -1, -9]);
+    for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        b.set(AMBER, 5);
+        b.box(9.0 + Math.cos(a) * 3.7, 0.2, -9.0 + Math.sin(a) * 3.7, 0.1, 0.06, 0.1);
+    }
+    // fourth quadrant: a locker row behind a low plinth, two pylons
+    opPlinth(b, 121, 149, 2);
+    for (const a of [115, 155])
+        opPod(b, ...opP(a, OPH.ring));
+    const lm = b.mark();
+    for (let i = 0; i < 3; i++) {
+        b.set(i === 1 ? OLIVE : STEEL, 0);
+        b.box(-1.5 + i * 1.5, 0.5, 0, 0.62, 0.9, 0.5);
+        b.set([1, 1, 1], 2);
+        b.box(-1.5 + i * 1.5, 1.1, 0.5, 0.45, 0.06, 0.02);
+    }
+    opPlace(b, lm, -Math.PI * 0.25, -6.9, 6.9);
+    opMast(b);
+    G2(() => {
+        opMastG2(b);
+        // ladders up the stack, an aerial on the top capsule, a lamp on the pad's edge, a windsock post
+        b.set(GUN, 0);
+        rod(b, [-7.0, -0.2, -9.0], [-8.0, 2.4, -10.0], 0.04, 3);
+        rod(b, [-9.0, -0.2, -7.0], [-10.0, 2.4, -8.0], 0.04, 3);
+        whip(b, -9.4, 5.4, -9.4, 1.4);
+        whip(b, 9.3 + 1.8 * d, 2.6, 9.3 + 1.8 * d, 1.2, null);
+        flood(b, [5.2, 0.4, -9.0], [1, 0.3, 0]);
+        b.set(DARK, 0);
+        rod(b, [12.6, -0.2, -5.4], [12.6, 2.6, -5.4], 0.04, 3);
+        b.set(HAZARD, 0);
+        b.hull([[12.6, 2.3], [12.6, 2.6], [11.7, 2.5], [11.7, 2.42]], 0.12, 0.12, -5.4);
+    });
+    return b.build([0, 0, 0], 0, 0);
+}
+/** An armour-plate wall along the ring from a0 to a1 in n separate plates (alternating tint), a team strip on each face. */
+function opPlates(b, a0, a1, n, r = OP.R) {
+    for (let i = 0; i < n; i++) {
+        const s0 = a0 + ((a1 - a0) * (i + 0.05)) / n, s1 = a0 + ((a1 - a0) * (i + 0.95)) / n;
+        b.set(i % 2 ? WALL2 : WALL);
+        const F = opWall(b, opP(s0, r), opP(s1, r), 0.5, 0.2, -0.4, 1.3 + (i % 2) * 0.18);
+        b.set([1, 1, 1], 2);
+        for (const Q of F)
+            decal(b, qsub(Q, 0.1, 0.9, 0.66, 0.8), 0.015);
+    }
+}
+/** A shield-generator emitter at [x, z]: a hex base, a core column with three coil rings, a lit orb under a cap. */
+function opShieldGen(b, x, z) {
+    b.set(CON2, 0);
+    b.cyl(x, -0.4, z, 1.3, 1.1, 1.0, 6, "y", false);
+    b.disc(x, 0.6, z, 1.1, 6, "y", 1);
+    b.set(STEEL, 0);
+    b.cyl(x, 0.6, z, 0.45, 0.32, 2.6, 6, "y", false);
+    b.set(COPPER, 0);
+    for (const y of [1.1, 1.75, 2.4])
+        b.cyl(x, y, z, 0.78 - (y - 1.1) * 0.1, 0.78 - (y - 1.1) * 0.1, 0.2, 8, "y", true);
+    b.set([1, 1, 1], 2);
+    b.cyl(x, 0.6, z, 0.6, 0.56, 0.18, 6, "y", false);
+    b.set(OP_LIT, 4);
+    b.ball(x, 3.55, z, 0.42, 0);
+    b.set(DARK, 0);
+    b.cyl(x, 3.85, z, 0.5, 0.2, 0.25, 6, "y", true);
+}
+/** Outpost 4's bastion on side s (+z / -z of the +x corridor): half width at height y, and its centre z. */
+const OP4 = { x0: 6.3, x1: 12.6, z: 7.9, top: 3.4, hw: (y) => 3.3 - 0.9 * ((y + 0.4) / 3.8) };
+/**
+ * Frontline: capture point variant 4 ("outpost4"), the fortified gate: two angular armoured bastions with lit gun slits
+ * flank the +x corridor like a gatehouse (the corridor itself stays open to the sky), each with a gate pylon on its
+ * inner shoulder; two shield-generator emitters with coil rings stand behind segmented armour-plate walls on the -x
+ * side. Same mast, corridors and plaza as "outpost".
+ */
+function outpost4() {
+    const b = new MeshBuilder();
+    b.grit = exports.GRIT;
+    b.mirrored((s) => {
+        const cz = s * OP4.z, zi = (y) => cz - s * OP4.hw(y), zo = (y) => cz + s * OP4.hw(y);
+        // bastion: a sloped slab block, a stepped fighting top, team gun slits on the corridor, front and plaza faces
+        b.set(WALL);
+        b.hull([[OP4.x0, -0.4], [OP4.x1, -0.4], [OP4.x1 - 0.8, OP4.top], [OP4.x0 + 0.8, OP4.top]], OP4.hw(-0.4), OP4.hw(OP4.top), cz);
+        b.set(WALL2);
+        b.hull([[OP4.x0 + 1.3, OP4.top], [OP4.x1 - 1.3, OP4.top], [OP4.x1 - 1.7, 4.3], [OP4.x0 + 1.7, 4.3]], 1.7, 1.4, cz + s * 0.3);
+        b.set(DARK, 0);
+        b.box((OP4.x0 + OP4.x1) / 2, 4.36, cz + s * 0.3, 1.2, 0.06, 0.9);
+        const X = (x, y) => x + (x < 9 ? 1 : -1) * 0.8 * ((y + 0.4) / 3.8) * (Math.abs(x - 9.45) / 3.15);
+        b.set([1, 1, 1], 2);
+        for (const [xa, xb] of [[7.6, 8.9], [10.0, 11.3]])
+            decal(b, [[[xa, 1.9, zi(1.9)], [xb, 1.9, zi(1.9)], [xb, 2.2, zi(2.2)], [xa, 2.2, zi(2.2)]], [9.4, 1.5, cz]], 0.015);
+        decal(b, [[[X(OP4.x1, 1.9), 1.9, cz - 1.6], [X(OP4.x1, 1.9), 1.9, cz + 1.6], [X(OP4.x1, 2.2), 2.2, cz + 1.6], [X(OP4.x1, 2.2), 2.2, cz - 1.6]], [9.4, 1.5, cz]], 0.015);
+        decal(b, [[[X(OP4.x0, 1.9), 1.9, cz - 1.6], [X(OP4.x0, 1.9), 1.9, cz + 1.6], [X(OP4.x0, 2.2), 2.2, cz + 1.6], [X(OP4.x0, 2.2), 2.2, cz - 1.6]], [9.4, 1.5, cz]], 0.015);
+        decal(b, [[[8.2, 0.9, zo(0.9)], [10.7, 0.9, zo(0.9)], [10.7, 1.15, zo(1.15)], [8.2, 1.15, zo(1.15)]], [9.4, 1.5, cz]], 0.015);
+        // gate pylon on the inner shoulder: a tall fin with a lit edge and a beacon head
+        b.set(STEEL, 0);
+        b.hull([[10.2, OP4.top], [11.4, OP4.top], [11.0, 6.4], [10.6, 6.4]], 0.22, 0.12, cz - s * 1.9);
+        b.set(OP_LIT, 4);
+        b.box(10.8, 6.5, cz - s * 1.9, 0.22, 0.1, 0.14);
+        // behind the gate, on the -x side: a shield emitter inside a segmented plate wall
+        opShieldGen(b, -6.6, s * 6.6);
+        if (s > 0)
+            opPlates(b, 112, 158, 4);
+        else
+            opPlates(b, 202, 248, 4);
+    });
+    // a low plate run closing each bastion to the z gaps
+    opPlates(b, 58, 68, 1, OP.R + 0.6);
+    opPlates(b, 292, 302, 1, OP.R + 0.6);
+    opMast(b);
+    G2(() => {
+        opMastG2(b);
+        b.mirrored((s) => {
+            const cz = s * OP4.z;
+            // hazard chevrons at the bastion's foot on the corridor side, roof hatch, aerial, floodlight, door
+            const zi = (y) => cz - s * OP4.hw(y);
+            chevrons(b, [[[7.4, 0.05, zi(0.05)], [11.5, 0.05, zi(0.05)], [11.5, 0.45, zi(0.45)], [7.4, 0.45, zi(0.45)]], [9.4, 1.5, cz]], 6);
+            hatch(b, 8.6, 4.3, cz + s * 0.3, 0.4);
+            whip(b, 10.4, 4.3, cz + s * 1.2, 1.5, s > 0 ? RED : null);
+            flood(b, [10.8, 6.1, cz - s * 2.05], [-0.4, -1, -s * 0.8]);
+            b.set(PANEL);
+            for (const x of [8.4, 10.5])
+                decal(b, [[[x, 0.6, cz + s * OP4.hw(0.6)], [x + 0.06, 0.6, cz + s * OP4.hw(0.6)], [x + 0.06, 3.2, cz + s * OP4.hw(3.2)], [x, 3.2, cz + s * OP4.hw(3.2)]], [9.4, 1.5, cz]], 0.015);
+            // emitter: a conduit from the base to the wall, bolts on the base
+            b.set(DARK, 0);
+            rod(b, [-7.4, 0.1, s * 7.4], [-8.2, 0.1, s * 8.2], 0.1, 4);
+        });
+    });
+    return b.build([0, 0, 0], 0, 0);
 }
 /**
  * Frontline: the capture point's flag cloth ("outflag"): OP.flagW x OP.flagH, its top hoist corner at the origin,
@@ -9629,6 +9933,9 @@ function buildKindRaw(k) {
         case "scout": return scout();
         case "skimmer": return skimmer(); // Frontline: the canopied hover bike
         case "kestrel": return kestrel(); // Frontline: the interceptor / recon jet
+        case "outpost2": return outpost2(); // the relay station
+        case "outpost3": return outpost3(); // the barracks pods
+        case "outpost4": return outpost4(); // the fortified gate
         case "outpost": return outpost(); // Frontline: a lane capture point (with its flagpole)
         case "outflag": return outflag(); // Frontline: the capture point's flag cloth
         case "bulwark": return bulwark(); // Frontline: the super-heavy twin-cannon tank
@@ -10498,7 +10805,7 @@ const TT = (px, py, r, h, L) => [px + r * 1.3 + L * 1.12, py + h * 0.55, 0]; // 
 exports.MUZZLES = {
     fbturret: [{ pts: [[2.72, exports.FBT.gunY - 0.12, 0.88], [2.72, exports.FBT.gunY - 0.12, -0.88]], turret: true }, { pts: [[4.1, exports.FBT.gunY, 0]], turret: true }], fbwall: [], // ruling 132; designer 21 Nov: machine guns, cannon
     rrstation: [], shieldpod: [],
-    objlaser: [{ pts: [[0, 16, 0]], turret: false }], objcloak: [], objboost: [], outpost: [], outflag: [], // map objectives: the uplink's emitter tip
+    objlaser: [{ pts: [[0, 16, 0]], turret: false }], objcloak: [], objboost: [], outpost: [], outflag: [], outpost2: [], outpost3: [], outpost4: [], // map objectives: the uplink's emitter tip
     objmortar: [{ pts: OBJ_MORTAR_TIPS, turret: true }], // the twin tubes' ends (the turntable facing +x)
     objtitan: [{ pts: [TT(SG.px, SG.py, SG.r, SG.h, SG.L)], turret: true }, { pts: CHIN, turret: false }, { pts: ARTY_TIPS, turret: true }], // the Titan: the Strider's own muzzles (the shoulder cannon's tip: TITAN_POD_TIP)
     titan: [{ pts: [TT(SG.px, SG.py, SG.r, SG.h, SG.L)], turret: true }, { pts: CHIN, turret: false }, { pts: ARTY_TIPS, turret: true }],
