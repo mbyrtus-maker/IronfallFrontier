@@ -10214,6 +10214,13 @@ class Sim {
                 return;
         } // fix-qa2: armour plating, Shield Projector dome
         this.lastHit[e] = this.tick;
+        if (this.fkit && !friendly && this.hitShooter && d.tStructure[t]) { // designer 2 Dec: a building that is shot sees who shot it (4 s)
+            const ss = this.idToSlot.get(this.hitShooter);
+            if (ss !== undefined && this.team[e] < exports.MAX_TEAMS) {
+                const k = ss * exports.MAX_TEAMS + this.team[e];
+                this.detExpiry[k] = Math.max(this.detExpiry[k], this.tick + 4 * d.constants.tickRate);
+            }
+        }
         this.stats.damage[shooterTeam] += Math.min(dmg, this.hp[e] + this.shield[e]);
         const fl = friendly ? events_ts_1.F_FRIENDLY : 0, hitDmg = dmg;
         let shd = 0;

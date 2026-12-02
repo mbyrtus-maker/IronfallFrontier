@@ -471,6 +471,8 @@ class FlBots {
     }
     /** A ping to answer (team 0), else objective duty (designer 29 Nov: one named pilot per team goes for a map objective). */
     followPing(sim, b, s, team) {
+        if (this.defendCore(sim, b, s, team))
+            return true;
         if (this.answerPing(sim, b, s, team))
             return true;
         return this.followObjective(sim, b, s, team);
@@ -492,6 +494,48 @@ class FlBots {
         if (Math.hypot(x - sim.x[s], z - sim.z[s]) > 12)
             this.order(sim, b, s, team, `obj:${i}`, { type: "attackMove", waypoints: [[x, z]] });
         return true; // there: hold the ring and fight
+    }
+    /**
+     * Designer 2 Dec ("AI pilots respond to the Core being damaged": a player went round the back of the Hegemony Core and
+     * shot it down with nothing answering): while the team's Core has been hit in the last alarmSeconds, the nearest
+     * named pilots (at least coreDefenders, and every one within coreAlarmMetres) drop lane, pings and objectives and
+     * attack-move to it, to the side the hits come from (the Core sees its attacker, sim.applyDamage).
+     */
+    defendCore(sim, b, s, team) {
+        const cs = coreSlot(sim, team);
+        if (cs < 0)
+            return false;
+        const tr = sim.d.constants.tickRate, R = this.opts ?? {}, alarm = (R.coreAlarmSeconds ?? 20) * tr;
+        if (sim.tick - sim.lastHit[cs] > alarm) {
+            if (b.coreDef) {
+                b.coreDef = 0;
+                b.wpReset = true;
+            }
+            return false;
+        }
+        // who answers: the nearest coreDefenders of the team's live named pilots, plus any within coreAlarmMetres
+        const ranked = this.bots.filter((o) => o.r.team === team).map((o) => { const os = placeOf(sim, o.pid); return { o, d: os === undefined ? Infinity : Math.hypot(sim.x[os] - sim.x[cs], sim.z[os] - sim.z[cs]) }; }).filter((q) => q.d < Infinity).sort((a, c) => a.d - c.d || a.o.i - c.o.i);
+        const k = ranked.findIndex((q) => q.o === b);
+        if (k < 0 || (k >= (R.coreDefenders ?? 3) && ranked[k].d > (R.coreAlarmMetres ?? 900)))
+            return false;
+        // toward the nearest enemy the team sees within 300 m of the Core (the attacker), else the Core
+        let tx = sim.x[cs], tz = sim.z[cs], bd = 300 * 300;
+        for (let o = 0; o < sim.hi; o++) {
+            if (!sim.alive[o] || sim.team[o] === team || sim.team[o] > 1 || sim.d.tStructure[sim.etype[o]] || !sim.detected(o, team))
+                continue;
+            const dd = (sim.x[o] - sim.x[cs]) ** 2 + (sim.z[o] - sim.z[cs]) ** 2;
+            if (dd < bd) {
+                bd = dd;
+                tx = sim.x[o];
+                tz = sim.z[o];
+            }
+        }
+        if (!b.coreDef)
+            this.stats.coreDef = (this.stats.coreDef ?? 0) + 1;
+        b.coreDef = 1;
+        if (Math.hypot(tx - sim.x[s], tz - sim.z[s]) > 20)
+            this.order(sim, b, s, team, `core:${Math.round(tx / 25)}:${Math.round(tz / 25)}`, { type: "attackMove", waypoints: [[tx, tz]] });
+        return true; // there: the unit AI picks the targets
     }
     /** Team 0: answer a ping (see pingFor) with slot s (body or vehicle). True if it did. */
     answerPing(sim, b, s, team) {
@@ -687,7 +731,7 @@ class FlBots {
     }
     /** For the map panel and tests: name, team, role, what it is doing. */
     status(sim) {
-        return this.bots.map((b) => { const p = sim.pilots.get(b.pid), ps = placeOf(sim, b.pid) ?? (p && p.state === 3 ? sim.idToSlot.get(p.entity) : undefined); return { id: b.pid, name: b.r.name, trait: b.r.trait, team: b.r.team, role: b.r.kit.role, lane: b.r.lane, state: p && p.state === 3 ? "downed" : p && p.state === 2 ? "dead" : b.state, mode: b.ping ? `ping:${b.ping.kind}` : b.objGo >= 0 ? `obj:${sim.fkit.objs[b.objGo]?.kind}` : b.mode, deaths: p ? p.deaths : 0, down: p && p.state === 3 ? Math.ceil((0, pilotkit_ts_1.kitDownedLeft)(sim, b.pid) / sim.d.constants.tickRate) : 0, rev: p && p.state === 3 ? Math.round((0, pilotkit_ts_1.kitReviveProgress)(sim, b.pid) * 100) : 0, eid: ps !== undefined ? sim.eid[ps] : 0, hp: ps !== undefined && p && p.state === 1 ? Math.round(sim.hp[ps] / (sim.pilotMaxHp(p) || 1) * 100) : -1 }; });
+        return this.bots.map((b) => { const p = sim.pilots.get(b.pid), ps = placeOf(sim, b.pid) ?? (p && p.state === 3 ? sim.idToSlot.get(p.entity) : undefined); return { id: b.pid, name: b.r.name, trait: b.r.trait, team: b.r.team, role: b.r.kit.role, lane: b.r.lane, state: p && p.state === 3 ? "downed" : p && p.state === 2 ? "dead" : b.state, mode: b.coreDef ? "core" : b.ping ? `ping:${b.ping.kind}` : b.objGo >= 0 ? `obj:${sim.fkit.objs[b.objGo]?.kind}` : b.mode, deaths: p ? p.deaths : 0, down: p && p.state === 3 ? Math.ceil((0, pilotkit_ts_1.kitDownedLeft)(sim, b.pid) / sim.d.constants.tickRate) : 0, rev: p && p.state === 3 ? Math.round((0, pilotkit_ts_1.kitReviveProgress)(sim, b.pid) * 100) : 0, eid: ps !== undefined ? sim.eid[ps] : 0, hp: ps !== undefined && p && p.state === 1 ? Math.round(sim.hp[ps] / (sim.pilotMaxHp(p) || 1) * 100) : -1 }; });
     }
 }
 exports.FlBots = FlBots;
