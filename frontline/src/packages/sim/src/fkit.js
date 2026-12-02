@@ -1160,10 +1160,12 @@ class FKit {
         this.econStep(sim);
         if (sim.tick % 10 === 3)
             this.mountStep(sim); // designer 29 Nov: grade weapons
+        sim.quietOrders = true; // designer 1 Dec: internal orders give no ORDER_ACK ("got it" chirps over and over)
         if (sim.lanes)
             (0, flapc_ts_1.apcStep)(this, sim); // designer 1 Dec: the Carrier is an APC
         if (sim.tick % 10 === 5)
             (0, flvreq_ts_1.vreqStep)(this, sim); // designer 1 Dec: J requests
+        sim.quietOrders = false;
         if (sim.lanes)
             (0, flobj_ts_1.objStep)(this, sim);
         if (this.bots)

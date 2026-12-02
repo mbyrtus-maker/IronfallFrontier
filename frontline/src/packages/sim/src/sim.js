@@ -5631,7 +5631,7 @@ class Sim {
         if (this.pool)
             this.pool.step(this); // S14: vehicles produced short of pilots are crewed at a pilot home
         if (this.tp)
-            (0, transport_ts_1.tpStep)(this); // w2e transports: boarding, unloading, sling pick-ups (transport.ts)
+            { this.quietOrders = true; (0, transport_ts_1.tpStep)(this); this.quietOrders = false; } // w2e transports: boarding, unloading, sling pick-ups (transport.ts) · designer 1 Dec: its own orders are silent (no ORDER_ACK chirps)
         if (this.d.crewOn)
             this.pilotStep();
         if (this.s15 !== null)
