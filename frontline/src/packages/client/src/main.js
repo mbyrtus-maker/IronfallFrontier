@@ -160,7 +160,7 @@ const unitDef = (id) => data.units.find((x) => x.id === id);
 const DEFENCE = new Set(data.buildings.filter((b) => b.defence === true).map((b) => b.id));
 const kindOfType = cd.typeIds.map((id, t) => (0, meshes_ts_1.kindFor)(id, unitDef(id)?.armourClass ?? "structure", cd.tStructure[t] === 1));
 /** G1 (designer: "buildings that produce should be in a slightly different hue"): Command Core, Foundry, Barracks, Air Pad. */
-const PROD_TYPE = cd.typeIds.map((id) => ["command-core", "foundry", "barracks", "air-pad"].includes(id));
+const PROD_TYPE = cd.typeIds.map((id) => ["command-core", "foundry", "factory", "air-pad"].includes(id));
 const familyOfType = cd.typeIds.map((id, t) => (0, icons_ts_1.iconFamily)(id, unitDef(id)?.armourClass ?? "structure", cd.tStructure[t] === 1, cd.tAir[t] === 1));
 const typeName = cd.typeIds.map((id) => (data.units.find((u) => u.id === id) ?? data.buildings.find((b) => b.id === id))?.name ?? id);
 const unitName = (id) => { const t = cd.typeIds.indexOf(id); return t >= 0 ? typeName[t].replace(/ Scout$/, "") : id; }; // designer 29 Nov (the armory)
