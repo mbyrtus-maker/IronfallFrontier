@@ -470,7 +470,7 @@ function cupola(b, x, y, rad, part) {
 }
 exports.KINDS = ["bike", "light", "medium", "artillery", "flak", "heavy", "siege", "air", "infantry", "economy", "structure", "tower", "mast", "silo", "extractor", "gastank", "battery", "reactor",
     "core", "factory", "pad", "dome", "bay", "carrier", "dropship", "node", "bunker", "wall", "hauler", "constructor", "fbv",
-    "barracks", "armoury", "techlab", "refinery", "uplink", "massdriver", "depot", "bgun0", "bgun1", "bgun2", "bikewreck", "scout", "rockettank", "sleg", "droppod", "fbturret", "fbwall", "mech", "gunship", "mleg", "mechb", "mlegb", "flpod", "flcrate", "fldrop", "fldropwall", "fldropbase", "flrocket", "rrstation", "aapod", "shieldpod", "objlaser", "objcloak", "objmortar", "objboost", "objtitan", "titan", "skimmer", "kestrel", "bulwark", "tankworks"];
+    "barracks", "armoury", "techlab", "refinery", "uplink", "massdriver", "depot", "bgun0", "bgun1", "bgun2", "bikewreck", "scout", "rockettank", "sleg", "droppod", "fbturret", "fbwall", "mech", "gunship", "mleg", "mechb", "mlegb", "flpod", "flcrate", "fldrop", "fldropwall", "fldropbase", "flrocket", "rrstation", "aapod", "shieldpod", "objlaser", "objcloak", "objmortar", "objboost", "objtitan", "titan", "skimmer", "kestrel", "bulwark", "tankworks", "outpost", "outflag"];
 /** P3: a hover hull section (right half, bottom up): chamfered at the top, c the chamfer. */
 const hsec = (yb, ym, yt, wb, wm, wt, c) => [[yb, wb], [ym, wm], [yt - c, wt], [yt, wt - c]];
 /** P3: a dark hover nacelle along x at side z: tapered ends, round glow plates under it (the concept's hover engines). */
@@ -5235,6 +5235,192 @@ function g2Tankworks(b) {
     b.disc(-6.1, 4.18, 4.5, 0.9, 8, "y", 1); // heat glow in the chimney mouth
     ladder(b, TW.x0 - 0.02, TW.cz + 3.4, 0.5, 5.2);
 }
+// ---------------------------------------------------------------- Frontline: lane capture point props (outpost, outflag)
+/** Outpost: the flagpole (model x, z; top of the finial; the highest the flag's hoist corner goes) and the flag's size. */
+const OP = { poleX: 0, poleZ: 0, poleTop: 9.0, hoistY: 8.75, hoistDX: 0.1, flagW: 2.4, flagH: 1.5, R: 11.6 };
+exports.OUTPOST = OP;
+const OP_SAND = [0.56, 0.5, 0.36], OP_SAND2 = [0.48, 0.43, 0.31], OP_EARTH = [0.36, 0.3, 0.22], OP_WOOD = [0.42, 0.31, 0.19];
+const opP = (deg, r = OP.R) => [Math.cos(deg * Math.PI / 180) * r, Math.sin(deg * Math.PI / 180) * r];
+/** A straight wall from p0 to p1 ([x, z]) with a trapezoid section (half widths hw0 at y0, hw1 at y1); returns its two long faces. */
+function opWall(b, p0, p1, hw0, hw1, y0, y1) {
+    const dx = p1[0] - p0[0], dz = p1[1] - p0[1], l = Math.hypot(dx, dz), nx = -dz / l, nz = dx / l;
+    const sec = (p) => [[p[0] - nx * hw0, y0, p[1] - nz * hw0], [p[0] + nx * hw0, y0, p[1] + nz * hw0], [p[0] + nx * hw1, y1, p[1] + nz * hw1], [p[0] - nx * hw1, y1, p[1] - nz * hw1]];
+    const A = sec(p0), B = sec(p1), c = [(p0[0] + p1[0]) / 2, (y0 + y1) / 2, (p0[1] + p1[1]) / 2];
+    prism(b, A, B);
+    return [[[A[1], B[1], B[2], A[2]], c], [[A[0], B[0], B[3], A[3]], c]];
+}
+/** A wall along the ring from angle a0 to a1 (degrees) in n straight runs. */
+function opArc(b, a0, a1, n, hw0, hw1, y0, y1, r = OP.R) {
+    for (let i = 0; i < n; i++)
+        opWall(b, opP(a0 + ((a1 - a0) * i) / n, r), opP(a0 + ((a1 - a0) * (i + 1)) / n, r), hw0, hw1, y0, y1);
+}
+/** An angled concrete barrier block on the ring at angle deg (tangent to it), with the team band on both faces. */
+function opBarrier(b, deg, len = 2.6, r = OP.R) {
+    const c = opP(deg, r), t = [-Math.sin(deg * Math.PI / 180) * len / 2, Math.cos(deg * Math.PI / 180) * len / 2];
+    b.set(CONCRETE, 0);
+    const F = opWall(b, [c[0] - t[0], c[1] - t[1]], [c[0] + t[0], c[1] + t[1]], 0.55, 0.2, -0.4, 1.35);
+    b.set([1, 1, 1], 2);
+    for (const Q of F)
+        decal(b, qsub(Q, 0.07, 0.93, 0.62, 0.8), 0.015);
+}
+/**
+ * Frontline: a lane capture point's fortified position ("outpost"), about 24 m across and open in the middle: a broken
+ * ring of sandbag walls, angled concrete barrier blocks (team band) and earth berms with four wide gaps on the axes
+ * (roads through along x and z), a sandbagged gun nest, crates and jerry cans, wire coils on pickets narrowing the two
+ * z gaps, a small watch platform, and in the centre the steel flagpole (OP: top at y 9) on a concrete footing. The
+ * flag cloth is its own kind ("outflag"), slid up and down the pole by main.js.
+ */
+function outpost() {
+    const b = new MeshBuilder();
+    b.grit = exports.GRIT;
+    // quadrant +x +z: three barrier blocks and a sandbag wall, the gun nest behind it
+    for (const a of [25, 38, 51])
+        opBarrier(b, a);
+    b.set(OP_SAND, 0);
+    opArc(b, 58, 69, 1, 0.6, 0.38, -0.4, 0.75);
+    b.set(OP_SAND2, 0);
+    opArc(b, 58.6, 68.4, 1, 0.38, 0.26, 0.75, 1.15);
+    const [nx, nz] = opP(47, 8.6);
+    b.set(OP_SAND, 0);
+    b.cyl(nx, -0.4, nz, 1.7, 1.5, 1.3, 8, "y", false, Math.PI / 8);
+    b.set(OP_SAND2, 0);
+    for (let i = 0; i < 8; i++) {
+        const a0 = (i / 8) * Math.PI * 2 + Math.PI / 8, a1 = a0 + Math.PI / 4, q = (a, r) => [nx + Math.cos(a) * r, 0.9, nz + Math.sin(a) * r];
+        b.quad(q(a0, 1.5), q(a1, 1.5), q(a1, 1.05), q(a0, 1.05), [nx, 0, nz]);
+    }
+    b.set([0.2, 0.18, 0.14], 0);
+    b.disc(nx, 0.45, nz, 1.05, 8, "y", 1, Math.PI / 8);
+    b.set(GUN, 0);
+    rod(b, [nx + 0.3, 0.45, nz + 0.3], [nx + 0.3, 1.05, nz + 0.3], 0.05, 3);
+    gunTurned(b, () => { b.set(GUN, 0); b.box(0.2, 1.12, 0, 0.3, 0.07, 0.06); b.cyl(0.5, 1.12, 0, 0.03, 0.03, 0.75, 4, "x", false); }, 47 * Math.PI / 180, nx + 0.3, nz + 0.3);
+    // quadrant -x +z: a long sandbag wall, two barriers; the watch platform inside
+    b.set(OP_SAND, 0);
+    opArc(b, 112, 136, 2, 0.6, 0.38, -0.4, 0.75);
+    b.set(OP_SAND2, 0);
+    opArc(b, 112.6, 135.4, 2, 0.38, 0.26, 0.75, 1.15);
+    for (const a of [144, 157])
+        opBarrier(b, a);
+    const [wx, wz] = opP(128, 8.4);
+    b.set(OP_WOOD, 0);
+    for (const [dx, dz] of [[-0.9, -0.9], [0.9, -0.9], [0.9, 0.9], [-0.9, 0.9]])
+        b.box(wx + dx, 1.3, wz + dz, 0.08, 1.7, 0.08);
+    b.box(wx, 3.05, wz, 1.15, 0.07, 1.15);
+    b.set(STEEL, 0);
+    b.hull([[wx - 1.3, 4.55], [wx + 1.3, 4.55], [wx + 1.3, 4.62], [wx - 1.3, 4.8]], 1.3, 1.3, wz); // lean-to roof
+    b.set(OP_SAND, 0);
+    b.box(wx - 0.95, 3.4, wz, 0.18, 0.28, 1.05);
+    b.box(wx, 3.4, wz + 0.95, 0.75, 0.28, 0.18);
+    // quadrant -x -z: two barriers and an earth berm with a plank revetment
+    for (const a of [204, 217])
+        opBarrier(b, a);
+    b.set(OP_EARTH, 0);
+    opArc(b, 226, 248, 2, 1.3, 0.4, -0.4, 0.95);
+    // quadrant +x -z: a sandbag wall, a berm, a barrier
+    b.set(OP_SAND, 0);
+    opArc(b, 292, 310, 2, 0.6, 0.38, -0.4, 0.75);
+    b.set(OP_SAND2, 0);
+    opArc(b, 292.6, 309.4, 2, 0.38, 0.26, 0.75, 1.15);
+    b.set(OP_EARTH, 0);
+    opArc(b, 316, 332, 1, 1.3, 0.4, -0.4, 0.95);
+    opBarrier(b, 339);
+    // wire coils on pickets narrowing the two z gaps
+    for (const a of [74, 106, 254, 286]) {
+        const c = opP(a), m = b.mark();
+        b.set(GUN, 0);
+        b.cyl(-1.2, 0.5, 0, 0.42, 0.42, 2.4, 6, "x", false);
+        b.set(DARK, 0);
+        for (const x of [-1.1, 1.1]) {
+            rod(b, [x, -0.3, -0.45], [x, 1.05, 0.45], 0.035, 3);
+            rod(b, [x, -0.3, 0.45], [x, 1.05, -0.45], 0.035, 3);
+        }
+        b.rotY(m, (a + 90) * Math.PI / 180);
+        for (let i = m; i < b.d.length; i += exports.VERTEX_FLOATS) {
+            b.d[i] += c[0];
+            b.d[i + 2] += c[1];
+        }
+    }
+    // stores: ammunition crates, a jerry-can stack
+    crates(b, 5.4, -8.6, 3);
+    crates(b, -7.6, -4.6, 2);
+    for (let i = 0; i < 4; i++) {
+        b.set(i === 3 ? HAZARD : OLIVE, 0);
+        b.box(-6.3 + (i % 3) * 0.34, i === 3 ? 0.75 : 0.25, -6.9, 0.14, 0.25, 0.22);
+    }
+    // the flagpole: a stepped concrete footing with a team ring, the pole, a pulley head and a finial
+    b.set(CONCRETE, 0);
+    b.cyl(OP.poleX, -0.4, OP.poleZ, 1.0, 0.92, 0.7, 8, "y", false, Math.PI / 8);
+    b.disc(OP.poleX, 0.3, OP.poleZ, 0.92, 8, "y", 1, Math.PI / 8);
+    b.cyl(OP.poleX, 0.3, OP.poleZ, 0.5, 0.42, 0.3, 8, "y", true, Math.PI / 8);
+    b.set([1, 1, 1], 2);
+    b.cyl(OP.poleX, 0.04, OP.poleZ, 0.975, 0.96, 0.14, 8, "y", false, Math.PI / 8);
+    b.set(STEEL, 0);
+    b.cyl(OP.poleX, 0.6, OP.poleZ, 0.1, 0.06, 8.25, 6, "y", false);
+    b.set(GUN, 0);
+    b.box(OP.poleX + 0.07, 8.84, OP.poleZ, 0.11, 0.05, 0.05);
+    b.set(HAZARD, 0);
+    b.ball(OP.poleX, OP.poleTop - 0.09, OP.poleZ, 0.09, 0);
+    G2(() => g2Outpost(b));
+    return b.build([0, 0, 0], 0, 0);
+}
+/** The outpost's near detail: the halyard and cleat, loose sandbags, the platform's ladder and lamp, plank revetments, signs. */
+function g2Outpost(b) {
+    b.set(DARK, 0);
+    rod(b, [OP.poleX + OP.hoistDX + 0.03, 8.8, OP.poleZ], [OP.poleX + OP.hoistDX + 0.03, 1.3, OP.poleZ], 0.012, 3);
+    b.set(GUN, 0);
+    b.box(OP.poleX + 0.1, 1.3, OP.poleZ, 0.05, 0.03, 0.09);
+    // loose bags on the sandbag walls
+    b.set(OP_SAND, 0);
+    for (const [a, r] of [[60, 0], [66, 0.05], [116, 0], [124, -0.05], [132, 0.05], [296, 0], [305, 0.05]]) {
+        const c = opP(a, OP.R + r), m = b.mark();
+        b.box(0, 1.27, 0, 0.2, 0.12, 0.42);
+        b.rotY(m, a * Math.PI / 180 + 0.2);
+        for (let i = m; i < b.d.length; i += exports.VERTEX_FLOATS) {
+            b.d[i] += c[0];
+            b.d[i + 2] += c[1];
+        }
+    }
+    // watch platform: ladder, cross braces, a lamp under the roof, roof posts
+    const [wx, wz] = opP(128, 8.4);
+    b.set(OP_WOOD, 0);
+    ladderAt(b, [wx + 1.25, -0.2, wz - 0.3], [wx + 1.18, 3.1, wz - 0.3], [0, 0, 1], 0.5, 0.5);
+    rod(b, [wx - 0.9, 0.2, wz + 0.9], [wx + 0.9, 2.9, wz + 0.9], 0.04, 3);
+    rod(b, [wx - 0.9, 0.2, wz - 0.9], [wx - 0.9, 2.9, wz + 0.9], 0.04, 3);
+    for (const [dx, dz] of [[-1.05, -1.05], [1.05, -1.05], [1.05, 1.05], [-1.05, 1.05]])
+        rod(b, [wx + dx, 3.1, wz + dz], [wx + dx, 4.6, wz + dz], 0.04, 3);
+    flood(b, [wx + 0.9, 4.4, wz - 0.9], [0.6, -1, -0.6]);
+    // plank revetment behind the long berm, a duckboard, a field sign at the +x gap
+    b.set(OP_WOOD, 0);
+    opArc(b, 228, 246, 2, 0.05, 0.05, -0.2, 0.7, OP.R - 1.25);
+    b.set(DARK, 0);
+    rod(b, [9.6, -0.2, 4.6], [9.6, 1.5, 4.6], 0.04, 3);
+    b.set(HAZARD, 0);
+    b.box(9.6, 1.5, 4.6, 0.03, 0.22, 0.4);
+    // nest: an ammunition box by the gun
+    const [nx, nz] = opP(47, 8.6);
+    b.set(OLIVE, 0);
+    b.box(nx - 0.4, 0.6, nz - 0.3, 0.2, 0.15, 0.3);
+}
+/**
+ * Frontline: the capture point's flag cloth ("outflag"): OP.flagW x OP.flagH, its top hoist corner at the origin,
+ * flying toward +x and hanging down -y in three folds, drawn on both sides. The whole cloth is the team glow
+ * (material 2) with a dimmer emblem patch (material 3), so it takes the drawing team's colour.
+ */
+function outflag() {
+    const b = new MeshBuilder();
+    const xs = [0, 0.8, 1.6, OP.flagW], zs = [0, 0.14, -0.1, 0.07], T = 0.012;
+    for (const s of [1, -1]) {
+        b.set([1, 1, 1], 2);
+        for (let i = 0; i < 3; i++) {
+            const dy = -0.03 * i;
+            b.poly([[xs[i], dy + 0.03 * (i > 0), zs[i] + s * T], [xs[i + 1], dy, zs[i + 1] + s * T], [xs[i + 1], dy - OP.flagH, zs[i + 1] + s * T], [xs[i], dy + 0.03 * (i > 0) - OP.flagH, zs[i] + s * T]], [xs[i] + 0.4, -0.7, zs[i] - s * 3]);
+        }
+        // emblem: a diamond on the middle fold
+        b.set([1, 1, 1], 3);
+        const E = (x, y) => [x, y - 0.03, zs[1] + ((zs[2] - zs[1]) * (x - 0.8)) / 0.8 + s * (T + 0.03)];
+        b.poly([E(0.9, -0.76), E(1.2, -0.38), E(1.5, -0.76), E(1.2, -1.14)], [1.2, -0.75, -s * 3]);
+    }
+    return b.build([0, 0, 0], 0, 0);
+}
 /**
  * Ruling 108: the Salvo rocket tank after Battlezone's Wolverine: a medium hover hull, a low turret carrying two boxed
  * missile pods on its sides (a 2 x 2 grid of lit tube mouths each; the salvo fires one missile from each pod) and a
@@ -9437,6 +9623,8 @@ function buildKindRaw(k) {
         case "scout": return scout();
         case "skimmer": return skimmer(); // Frontline: the canopied hover bike
         case "kestrel": return kestrel(); // Frontline: the interceptor / recon jet
+        case "outpost": return outpost(); // Frontline: a lane capture point (with its flagpole)
+        case "outflag": return outflag(); // Frontline: the capture point's flag cloth
         case "bulwark": return bulwark(); // Frontline: the super-heavy twin-cannon tank
         case "rockettank": return rocketTank();
         case "light": return lightTank();
@@ -10304,7 +10492,7 @@ const TT = (px, py, r, h, L) => [px + r * 1.3 + L * 1.12, py + h * 0.55, 0]; // 
 exports.MUZZLES = {
     fbturret: [{ pts: [[2.72, exports.FBT.gunY - 0.12, 0.88], [2.72, exports.FBT.gunY - 0.12, -0.88]], turret: true }, { pts: [[4.1, exports.FBT.gunY, 0]], turret: true }], fbwall: [], // ruling 132; designer 21 Nov: machine guns, cannon
     rrstation: [], shieldpod: [],
-    objlaser: [{ pts: [[0, 16, 0]], turret: false }], objcloak: [], objboost: [], // map objectives: the uplink's emitter tip
+    objlaser: [{ pts: [[0, 16, 0]], turret: false }], objcloak: [], objboost: [], outpost: [], outflag: [], // map objectives: the uplink's emitter tip
     objmortar: [{ pts: OBJ_MORTAR_TIPS, turret: true }], // the twin tubes' ends (the turntable facing +x)
     objtitan: [{ pts: [TT(SG.px, SG.py, SG.r, SG.h, SG.L)], turret: true }, { pts: CHIN, turret: false }, { pts: ARTY_TIPS, turret: true }], // the Titan: the Strider's own muzzles (the shoulder cannon's tip: TITAN_POD_TIP)
     titan: [{ pts: [TT(SG.px, SG.py, SG.r, SG.h, SG.L)], turret: true }, { pts: CHIN, turret: false }, { pts: ARTY_TIPS, turret: true }],

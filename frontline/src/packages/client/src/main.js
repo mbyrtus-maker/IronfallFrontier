@@ -7049,6 +7049,7 @@ function assemble(now, frameDt) {
     flDropMeshes(now, rt); // designer 21 Nov: the Core's drop pod rockets and pods
     if (isFrontline())
         flObjMeshes(now); // designer 29 Nov: map objectives
+        flOutposts(now); // designer 1 Dec: the lane capture points are fortified positions with a flag
     if (cine)
         cineMeshes(now);
     turretLasersDrawn = 0;
@@ -9033,6 +9034,8 @@ function strategicTags(now) {
     c9Tags(now); // C9
     for (const m of ptModels) {
         const s = ptStatics[m.index];
+        if (mode !== "cmd" && isFrontline() && s.type === "chokepoint" && kindBuf.has("outpost") && !m.inRing)
+            continue; // designer 1 Dec: the outpost and its flag show it (the command view keeps the label)
         const y = (0, terrain_gen_ts_1.sampleHeight)(hm, s.x, s.z) + (mode === "cmd" ? 6 : 14);
         const html = mode === "cmd" ? `<span style="color:${m.colour}">${m.name.toUpperCase()}</span><small>${m.status}</small>` : `<span style="color:${m.colour}">${m.name.toUpperCase()}</span> ${Math.round(m.dist)} m${m.alert || m.cutOff || m.progress > 0 ? `<small>${m.status}</small>` : ""}`;
         tag(s.x, y, s.z, html, `pt${m.flash ? " flash" : ""}`);
@@ -12427,6 +12430,45 @@ function inOwnField(e) {
         if (team === 0 && (e.x - x) ** 2 + (e.z - z) ** 2 <= r * r)
             return true;
     return false;
+}
+/**
+ * Designer 1 Dec ("rather than a label at mid such as MID [distance], put scenery there: a fortified position with a
+ * flag that can be captured"): every lane chokepoint gets an outpost with a flagpole. The flag flies in the holder's
+ * colour; while a side captures it, the old flag comes down and the capturer's goes up with the progress.
+ */
+const OUT_POLE = { x: 0.1, z: 0, top: 8.75, foot: 2.1 }; // (meshes.ts OUTPOST: hoist offset from the pole, hoist y raised / lowered)
+const outStats = { drawn: 0 };
+function flOutposts(now) {
+    outStats.drawn = 0;
+    if (!isFrontline() || !kindBuf.has("outpost"))
+        return;
+    for (const s of ptStatics) {
+        if (s.type !== "chokepoint")
+            continue;
+        const m = ptModels[s.index], gy = (0, terrain_gen_ts_1.sampleHeight)(hm, s.x, s.z), yaw = Math.atan2(1500 - s.z, 1500 - s.x);
+        const owner = m ? m.owner : -1, ct = m ? m.captureTeam : -1, prog = m ? m.progress : 0;
+        flInstT("outpost", s.x, gy, s.z, yaw, yaw, teamIndex(owner));
+        // the flag: the holder's at the top; being taken: it comes down, then the capturer's goes up
+        let team = owner, h = owner >= 0 ? 1 : 0;
+        if (ct >= 0 && prog > 0 && ct !== owner) {
+            if (owner >= 0) { // first half: the holder's comes down; second half: the capturer's goes up
+                team = prog < 0.5 ? owner : ct;
+                h = prog < 0.5 ? 1 - prog * 2 : (prog - 0.5) * 2;
+            }
+            else {
+                team = ct;
+                h = prog;
+            }
+        }
+        if (owner < 0 && !(ct >= 0 && prog > 0)) { // neutral: a bare pole
+            outStats.drawn++;
+            continue;
+        }
+        const c = Math.cos(yaw), sn = Math.sin(yaw), wave = Math.sin(now / 700 + s.index) * 0.12;
+        const fy = gy + OUT_POLE.foot + (OUT_POLE.top - OUT_POLE.foot) * Math.max(0, Math.min(1, h));
+        flInstT("outflag", s.x + OUT_POLE.x * c - OUT_POLE.z * sn, fy, s.z + OUT_POLE.x * sn + OUT_POLE.z * c, yaw + wave, yaw + wave, teamIndex(team));
+        outStats.drawn++;
+    }
 }
 function flObjMeshes(now) {
     objStats.drawn = 0;
