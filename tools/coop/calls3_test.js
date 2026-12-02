@@ -26,7 +26,7 @@ const core = (() => { for (let o = 0; o < sim.hi; o++) if (sim.alive[o] && sim.t
 const bs = () => sim.idToSlot.get(sim.pilots.get(pid).entity);
 let HX = null, HZ = null;
 const hold = () => { const s = bs(); if (s !== undefined) { sim.x[s] = HX ?? sim.x[core] + 90; sim.z[s] = HZ ?? sim.z[core] + 90; sim.hp[s] = Math.max(sim.hp[s], 200); } };
-const fire = (id, x, z) => { b.r = { ...b.r, kit: { ...b.r.kit, calls: [id] } }; rec.loadout = [R.ids.indexOf(id)]; rec.cool = rec.cool ?? {}; const why = sim.callRefusal(pid, R.ids.indexOf(id), 1); sim.queueCall(sim.tick + 1, pid, id, x, z, 1); return why; };
+const fire = (id, x, z) => { { const cs0 = sim.calls?.callers.get(pid); if (cs0) cs0.ready[R.ids.indexOf(id)] = 0; } b.r = { ...b.r, kit: { ...b.r.kit, calls: [id] } }; rec.loadout = [R.ids.indexOf(id)]; rec.cool = rec.cool ?? {}; const why = sim.callRefusal(pid, R.ids.indexOf(id), 1); sim.queueCall(sim.tick + 1, pid, id, x, z, 1); return why; };
 const before = (t) => { let n = 0; for (let o = 0; o < sim.hi; o++) if (sim.alive[o] && sim.d.typeIds[sim.etype[o]] === t && sim.team[o] === 1) n++; return n; };
 hold(); step(1);
 const x0 = sim.x[bs()] + 25, z0 = sim.z[bs()];

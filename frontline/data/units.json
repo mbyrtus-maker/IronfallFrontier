@@ -12,16 +12,16 @@
     },
     "hp": 1000,
     "shield": 1000,
-    "speed": 32,
+    "speed": 64,
     "boost": {
-      "speed": 60,
+      "speed": 120,
       "seconds": 3,
       "rechargeSeconds": 8,
       "minStartFraction": 0.25
     },
     "turnRate": 2.8,
     "handling": {
-      "accel": 48,
+      "accel": 96,
       "drag": 1.6,
       "turn": 3,
       "jump": 9
@@ -75,10 +75,10 @@
     },
     "hp": 1000,
     "shield": 1000,
-    "speed": 26,
+    "speed": 52,
     "turnRate": 1.8,
     "handling": {
-      "accel": 40,
+      "accel": 80,
       "drag": 1.6,
       "turn": 2.6,
       "jump": 8.5
@@ -187,11 +187,11 @@
     },
     "hp": 1500,
     "shield": 1500,
-    "speed": 20,
+    "speed": 40,
     "turnRate": 1,
     "crewArmoured": true,
     "handling": {
-      "accel": 11,
+      "accel": 22,
       "drag": 0.9,
       "turn": 0.9,
       "jump": 4.5
@@ -257,11 +257,11 @@
     },
     "hp": 2300,
     "shield": 2200,
-    "speed": 13,
+    "speed": 26,
     "turnRate": 0.65,
     "crewArmoured": true,
     "handling": {
-      "accel": 8,
+      "accel": 16,
       "drag": 0.9,
       "turn": 0.65,
       "jump": 2.5
@@ -324,10 +324,10 @@
     },
     "hp": 1500,
     "shield": 1500,
-    "speed": 14,
+    "speed": 28,
     "turnRate": 0.9,
     "handling": {
-      "accel": 22,
+      "accel": 44,
       "drag": 1.2,
       "turn": 1.3,
       "jump": 6.5
@@ -391,11 +391,11 @@
     },
     "hp": 1250,
     "shield": 1250,
-    "speed": 19,
+    "speed": 38,
     "turnRate": 1.5,
     "crewArmoured": true,
     "handling": {
-      "accel": 22,
+      "accel": 44,
       "drag": 1.2,
       "turn": 1.5,
       "jump": 6.5
@@ -440,10 +440,10 @@
     },
     "hp": 1500,
     "shield": 1500,
-    "speed": 15,
+    "speed": 30,
     "turnRate": 1.2,
     "handling": {
-      "accel": 22,
+      "accel": 44,
       "drag": 1.2,
       "turn": 1.5,
       "jump": 6.5
@@ -484,7 +484,7 @@
     },
     "hp": 1500,
     "shield": 1500,
-    "speed": 40,
+    "speed": 80,
     "turnRate": 1.5,
     "signature": 1.5,
     "sensorRange": 200,
@@ -542,11 +542,11 @@
     },
     "hp": 1875,
     "shield": 1875,
-    "speed": 11,
+    "speed": 22,
     "turnRate": 1.1,
     "crewArmoured": true,
     "handling": {
-      "accel": 22,
+      "accel": 44,
       "drag": 1.2,
       "turn": 1.3,
       "jump": 5.5
@@ -613,7 +613,7 @@
     },
     "hp": 1875,
     "shield": 1875,
-    "speed": 30,
+    "speed": 60,
     "turnRate": 1,
     "signature": 2.5,
     "sensorRange": 200,
@@ -697,7 +697,7 @@
     },
     "hp": 3000,
     "shield": 3000,
-    "speed": 8,
+    "speed": 16,
     "turnRate": 0.4,
     "crewArmoured": true,
     "walker": {
@@ -785,11 +785,11 @@
     },
     "hp": 1500,
     "shield": 1500,
-    "speed": 16,
+    "speed": 32,
     "turnRate": 1.2,
     "crewArmoured": true,
     "handling": {
-      "accel": 14,
+      "accel": 28,
       "drag": 1.2,
       "turn": 1.2,
       "jump": 0
@@ -834,10 +834,10 @@
     },
     "hp": 2500,
     "shield": 2500,
-    "speed": 13,
+    "speed": 26,
     "turnRate": 1,
     "handling": {
-      "accel": 16,
+      "accel": 32,
       "drag": 1.2,
       "turn": 1.2,
       "jump": 0
@@ -879,10 +879,10 @@
       "ore": 120,
       "gas": 0
     },
-    "speed": 16,
+    "speed": 32,
     "turnRate": 1.1,
     "handling": {
-      "accel": 16,
+      "accel": 32,
       "drag": 1.2,
       "turn": 1.2,
       "jump": 0
@@ -925,10 +925,10 @@
     },
     "hp": 2500,
     "shield": 2500,
-    "speed": 13,
+    "speed": 26,
     "turnRate": 0.8,
     "handling": {
-      "accel": 8,
+      "accel": 16,
       "drag": 0.9,
       "turn": 0.8,
       "jump": 0
@@ -1003,7 +1003,7 @@
     },
     "hp": 2600,
     "shield": 1800,
-    "speed": 11,
+    "speed": 22,
     "turnRate": 0.9,
     "crewArmoured": true,
     "walker": {
@@ -1064,7 +1064,7 @@
     },
     "hp": 1500,
     "shield": 1200,
-    "speed": 62,
+    "speed": 124,
     "turnRate": 1.2,
     "signature": 2.2,
     "sensorRange": 250,
@@ -1144,7 +1144,7 @@
     "reserveDroppable": false,
     "notes": "Frontline gunship call-down: rocket engines, helicopter handling; LMB twin-linked machine guns, RMB rocket pods (48 dumb-fire rockets), door miniguns for gunners.",
     "handling": {
-      "accel": 16,
+      "accel": 32,
       "drag": 2.2,
       "turn": 1.3,
       "jump": 0,
@@ -1164,16 +1164,16 @@
     },
     "hp": 500,
     "shield": 450,
-    "speed": 44,
+    "speed": 88,
     "boost": {
-      "speed": 75,
+      "speed": 150,
       "seconds": 2.5,
       "rechargeSeconds": 7,
       "minStartFraction": 0.25
     },
     "turnRate": 3.4,
     "handling": {
-      "accel": 60,
+      "accel": 120,
       "drag": 1.5,
       "turn": 3.6,
       "jump": 10
@@ -1217,7 +1217,7 @@
     },
     "hp": 900,
     "shield": 800,
-    "speed": 80,
+    "speed": 160,
     "turnRate": 2.0,
     "signature": 1.0,
     "sensorRange": 520,
